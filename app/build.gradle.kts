@@ -41,6 +41,11 @@ android {
     }
 }
 
+androidComponents {
+    // Unit tests run against debug only; the release variant would just repeat them.
+    beforeVariants(selector().withBuildType("release")) { it.enableUnitTest = false }
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
