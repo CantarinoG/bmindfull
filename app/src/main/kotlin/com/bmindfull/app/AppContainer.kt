@@ -10,6 +10,11 @@ import com.bmindfull.app.data.RuleRepository
 import com.bmindfull.app.data.SettingsRepository
 import com.bmindfull.app.system.Monitor
 import com.bmindfull.app.system.BlockCoordinator
+import com.bmindfull.app.system.Connectivity
+import com.bmindfull.app.triggers.BatterySource
+import com.bmindfull.core.triggers.BatteryTrigger
+import com.bmindfull.core.triggers.ConnectivityTrigger
+import com.bmindfull.core.triggers.TimeTrigger
 import com.bmindfull.app.system.LocalAudioFiles
 import com.bmindfull.app.overlay.OverlayBlockScreen
 import com.bmindfull.app.system.HttpUrlConnectionTransport
@@ -34,7 +39,13 @@ class AppContainer(context: Context) {
     val settings = SettingsRepository(context.settingsStore, AndroidKeystoreCipher())
 
     /** Trigger plugins are registered here as they are added. */
-    val triggerRegistry = TriggerRegistry(emptyList())
+    val triggerRegistry = TriggerRegistry(
+        listOf(
+            TimeTrigger(),
+            BatteryTrigger { BatterySource.status(context) },
+            ConnectivityTrigger { Connectivity.online(context) },
+        ),
+    )
     val engine = RuleEngine(triggerRegistry) { System.currentTimeMillis() }
 
     private val audioFiles = LocalAudioFiles()
