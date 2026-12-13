@@ -67,7 +67,7 @@ class AppContainer(context: Context) {
 
     val gemini = GeminiClient(HttpUrlConnectionTransport())
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val judge = GeminiJudge(
+    val judge = GeminiJudge(
         gemini,
         settings::geminiConfig,
         onError = {
