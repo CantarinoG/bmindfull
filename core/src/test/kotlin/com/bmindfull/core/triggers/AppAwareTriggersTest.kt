@@ -45,13 +45,18 @@ class AppUsageTriggerTest {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotificationTriggerTest {
+    private fun kotlinx.coroutines.test.TestScope.collect(params: Map<String, String>, events: MutableSharedFlow<NotificationEvent>): MutableList<TriggerState> {
+        val seen = mutableListOf<TriggerState>()
+        backgroundScope.launch {
+            NotificationTrigger({ events }, { testScheduler.currentTime }).observe(params).collect { seen += it }
+        }
+        return seen
+    }
+
     @Test
     fun onlyChosenAppsPulse() = runTest {
         val events = MutableSharedFlow<NotificationEvent>()
-        val seen = mutableListOf<TriggerState>()
-        backgroundScope.launch {
-            NotificationTrigger { events }.observe(mapOf("apps" to "com.chat, com.feed")).collect { seen += it }
-        }
+        val seen = collect(mapOf("apps" to "com.chat, com.feed"), events)
         runCurrent()
 
         events.emit(NotificationEvent("com.other", "Other")); runCurrent()
@@ -61,6 +66,42 @@ class NotificationTriggerTest {
         assertEquals(TriggerState.Active("New notification from Chat"), seen.last())
         advanceTimeBy(61_000); runCurrent()
         assertEquals(TriggerState.Inactive, seen.last())
+    }
+
+    @Test
+    fun needsTheConfiguredCountWithinTheWindowAcrossApps() = runTest {
+        val events = MutableSharedFlow<NotificationEvent>()
+        val seen = collect(mapOf("apps" to "com.chat,com.mail", "count" to "3", "windowMinutes" to "5"), events)
+        runCurrent()
+
+        events.emit(NotificationEvent("com.chat", "Chat")); runCurrent()
+        advanceTimeBy(60_000)
+        events.emit(NotificationEvent("com.mail", "Mail")); runCurrent()
+        assertTrue(seen.isEmpty())
+
+        advanceTimeBy(60_000)
+        events.emit(NotificationEvent("com.chat", "Chat")); runCurrent()
+        assertEquals(TriggerState.Active("3 notifications in 3 min (Chat, Mail)"), seen.last())
+    }
+
+    @Test
+    fun oldNotificationsFallOutOfTheWindowAndABatchIsNotCountedTwice() = runTest {
+        val events = MutableSharedFlow<NotificationEvent>()
+        val seen = collect(mapOf("apps" to "com.chat", "count" to "2", "windowMinutes" to "2"), events)
+        runCurrent()
+
+        events.emit(NotificationEvent("com.chat", "Chat")); runCurrent()
+        advanceTimeBy(3 * 60_000) // first one is now outside the window
+        events.emit(NotificationEvent("com.chat", "Chat")); runCurrent()
+        assertTrue(seen.isEmpty())
+
+        events.emit(NotificationEvent("com.chat", "Chat")); runCurrent()
+        assertEquals(1, seen.count { it is TriggerState.Active })
+
+        // The batch was consumed: one more is not enough on its own.
+        advanceTimeBy(61_000); runCurrent()
+        events.emit(NotificationEvent("com.chat", "Chat")); runCurrent()
+        assertEquals(1, seen.count { it is TriggerState.Active })
     }
 }
 

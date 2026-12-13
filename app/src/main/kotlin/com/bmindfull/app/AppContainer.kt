@@ -54,7 +54,7 @@ class AppContainer(context: Context) {
             ConnectivityTrigger { Connectivity.online(context) },
             LocationTrigger { LocationSource.fixes(context) },
             AppUsageTrigger({ AppUsageSource.foreground(context) }),
-            NotificationTrigger { NotificationBus.events },
+            NotificationTrigger({ NotificationBus.events }),
             MotionTrigger { MotionSource.samples(context) },
         ),
     )
