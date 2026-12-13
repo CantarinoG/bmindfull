@@ -1,6 +1,11 @@
 package com.bmindfull.app.overlay
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.speech.SpeechRecognizer
+import androidx.core.content.ContextCompat
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.KeyEvent
@@ -48,6 +53,7 @@ class OverlayBlockScreen(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val current = MutableStateFlow<BlockUi?>(null)
     private val apps = MutableStateFlow<List<AllowedApp>>(emptyList())
+    private val canDictate = MutableStateFlow(false)
 
     override var onSubmit: suspend (String) -> Unit = {}
 
@@ -75,6 +81,8 @@ class OverlayBlockScreen(
 
     private fun showFull() {
         scope.launch { apps.value = loadAllowedApps() }
+        canDictate.value = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED && SpeechRecognizer.isRecognitionAvailable(context)
         full = attach(
             fullParams(),
             BackBlockingLayout(context),
@@ -84,12 +92,20 @@ class OverlayBlockScreen(
                     MaterialTheme(colorScheme = darkColorScheme()) {
                         val ui by current.collectAsState()
                         val allowed by apps.collectAsState()
+                        val dictation by canDictate.collectAsState()
                         ui?.let { value ->
                             BlockContent(
                                 ui = value,
                                 allowedApps = allowed,
+                                canDictate = dictation,
                                 onSubmit = { onSubmit(it) },
                                 onOpenApp = { enterPassThrough(it.packageName) },
+                                onDictate = {
+                                    context.startActivity(
+                                        Intent(context, DictationActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                },
+                                onStopDictating = { DictationBus.stopRequests.tryEmit(Unit) },
                             )
                         }
                     }
@@ -118,7 +134,7 @@ class OverlayBlockScreen(
                 setContent { MaterialTheme(colorScheme = darkColorScheme()) { ReturnPill(::returnToBlock) } }
             }
         }
-        context.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
         watcher?.cancel()
         watcher = scope.launch {

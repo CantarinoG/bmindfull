@@ -19,9 +19,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,12 +46,28 @@ data class AllowedApp(val packageName: String, val label: String, val icon: Draw
 fun BlockContent(
     ui: BlockUi,
     allowedApps: List<AllowedApp>,
+    canDictate: Boolean,
     onSubmit: suspend (String) -> Unit,
     onOpenApp: (AllowedApp) -> Unit,
+    onDictate: () -> Unit,
+    onStopDictating: () -> Unit,
 ) {
     var text by rememberSaveable(ui.reflectionId) { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
+    var listening by remember { mutableStateOf(false) }
+    var heard by remember { mutableStateOf("") }
+    var dictationError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        DictationBus.events.collect { event ->
+            when (event) {
+                DictationBus.Event.Listening -> { listening = true; dictationError = null }
+                is DictationBus.Event.Partial -> heard = event.text
+                is DictationBus.Event.Final -> { text = appendDictation(text, event.text); listening = false; heard = "" }
+                is DictationBus.Event.Failed -> { listening = false; heard = ""; dictationError = event.message }
+            }
+        }
+    }
     val length = text.trim().length
     val longEnough = length >= ui.minLength
 
@@ -82,6 +100,22 @@ fun BlockContent(
             enabled = !submitting,
             label = { Text("Your reflection") },
         )
+
+        if (canDictate) {
+            OutlinedButton(
+                onClick = if (listening) onStopDictating else { { dictationError = null; onDictate() } },
+                enabled = !submitting,
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(if (listening) "Stop dictating" else "Dictate with your voice") }
+            if (listening) {
+                Text(
+                    if (heard.isBlank()) "Listening…" else "Heard: $heard",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFFBFD7FF),
+                )
+            }
+            dictationError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9C9C)) }
+        }
 
         Text(
             if (ui.minLength > 0) "$length / ${ui.minLength} characters minimum" else "$length characters",
