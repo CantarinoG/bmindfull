@@ -107,9 +107,13 @@ fun BlockContent(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (ui.preview) Panel(Modifier.fillMaxWidth(), accent = Palette.Accent) {
-            Text("Preview", style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
-            Text("Nothing is blocked. You can leave at any time.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextPrimary)
-            Button(onClick = onExitPreview, modifier = Modifier.fillMaxWidth()) { Text("Exit preview") }
+            Text(if (ui.testMode) "Test mode" else "Preview", style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+            Text(
+                if (ui.testMode) "This rule fired, as it should. Close this to carry on; it will be logged in History."
+                else "Nothing is blocked. You can leave at any time.",
+                style = MaterialTheme.typography.bodyMedium, color = Palette.TextPrimary,
+            )
+            Button(onClick = onExitPreview, modifier = Modifier.fillMaxWidth()) { Text(if (ui.testMode) "Close (test mode)" else "Exit preview") }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

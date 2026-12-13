@@ -32,6 +32,7 @@ import com.bmindfull.core.ai.GeminiJudge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.bmindfull.core.engine.RuleEngine
 import com.bmindfull.core.trigger.TriggerRegistry
@@ -77,7 +78,7 @@ class AppContainer(context: Context) {
         onSuccess = { appScope.launch { settings.setLastJudgeError(null) } },
     )
 
-    val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge, audioFiles)
+    val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge, audioFiles, { settings.settings.first().testMode })
     val monitor = Monitor(rules, engine, coordinator)
 
     private fun describe(e: Exception): String = when ((e as? GeminiException)?.kind) {

@@ -70,6 +70,20 @@ fun HomeScreen(onOpenSetup: () -> Unit, onOpenRules: () -> Unit, onOpenGemini: (
             }
         }
 
+        Panel(Modifier.fillMaxWidth(), accent = if (settings.testMode) Palette.Accent else null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Test mode", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (settings.testMode) "On: blocks can be closed without reflecting, and are logged in History."
+                        else "Off. Turn on to check that your rules fire when they should.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = settings.testMode, onCheckedChange = { scope.launch { container.settings.setTestMode(it) } })
+            }
+        }
+
         if (remaining > 0) {
             Panel(Modifier.fillMaxWidth(), onClick = onOpenSetup, accent = Palette.Warning) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

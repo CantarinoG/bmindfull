@@ -9,6 +9,9 @@ enum class ReflectionStatus {
     /** Text written but not yet judged (e.g. written offline). Re-checked when online. */
     PendingVerification,
 
+    /** Closed without reflecting while test mode was on. Never blocks. */
+    Dismissed,
+
     /** Judged legitimate. */
     Accepted,
 
