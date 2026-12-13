@@ -12,6 +12,8 @@ import com.bmindfull.app.system.Monitor
 import com.bmindfull.app.system.BlockCoordinator
 import com.bmindfull.app.system.Connectivity
 import com.bmindfull.app.triggers.BatterySource
+import com.bmindfull.app.triggers.LocationSource
+import com.bmindfull.core.triggers.LocationTrigger
 import com.bmindfull.core.triggers.BatteryTrigger
 import com.bmindfull.core.triggers.ConnectivityTrigger
 import com.bmindfull.core.triggers.TimeTrigger
@@ -44,6 +46,7 @@ class AppContainer(context: Context) {
             TimeTrigger(),
             BatteryTrigger { BatterySource.status(context) },
             ConnectivityTrigger { Connectivity.online(context) },
+            LocationTrigger { LocationSource.fixes(context) },
         ),
     )
     val engine = RuleEngine(triggerRegistry) { System.currentTimeMillis() }
