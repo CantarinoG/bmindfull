@@ -11,7 +11,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import com.bmindfull.app.ui.theme.Palette
+import com.bmindfull.app.ui.theme.Panel
+import com.bmindfull.app.ui.theme.SectionTitle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -90,26 +92,24 @@ fun RuleEditorScreen(ruleId: String?, onDone: () -> Unit) {
         loaded = true
     }
 
-    if (!loaded) { Text("Loading…", Modifier.statusBarsPadding().padding(16.dp)); return }
+    if (!loaded) { Text("Loading…", Modifier.padding(16.dp)); return }
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text(if (ruleId == null) "New rule" else "Edit rule", style = MaterialTheme.typography.headlineSmall)
-
         OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Name") }, singleLine = true)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Enabled", Modifier.weight(1f))
+            Text("Enabled", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Switch(enabled, { enabled = it })
         }
 
-        Text("When", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("When")
         CompositionLocalProvider(LocalCapabilityTick provides tick, LocalCapabilityRequest provides request) {
             NodeEditor(root, plugins, isRoot = true) { updated -> if (updated != null) root = updated }
         }
 
-        Text("When it fires", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("When it fires")
         OutlinedTextField(
             reflectionPrompt, { reflectionPrompt = it }, Modifier.fillMaxWidth(), minLines = 2,
             label = { Text("What should you reflect about?") },
@@ -198,8 +198,8 @@ private fun GroupEditor(
         else -> Condition.Or(newChildren)
     }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Panel(Modifier.fillMaxWidth(), accent = if (isRoot) null else Palette.Accent) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(all, { onChange(rebuild(children, true)) }, label = { Text("All of") })
                 FilterChip(!all, { onChange(rebuild(children, false)) }, label = { Text("Any of") })
@@ -234,8 +234,8 @@ private fun LeafEditor(leaf: Condition.Leaf, plugins: List<TriggerPlugin>, remov
     val plugin = plugins.firstOrNull { it.typeId == leaf.trigger.typeId }
     var menu by remember { mutableStateOf(false) }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Panel(Modifier.fillMaxWidth()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     OutlinedButton(onClick = { menu = true }) { Text(plugin?.displayName ?: "Unknown: ${leaf.trigger.typeId}") }

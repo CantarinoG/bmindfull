@@ -10,8 +10,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.draw.alpha
+import com.bmindfull.app.ui.theme.Palette
+import com.bmindfull.app.ui.theme.Panel
+import com.bmindfull.app.ui.theme.Pill
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -35,35 +43,50 @@ fun RulesScreen(onEdit: (String?) -> Unit) {
     val scope = rememberCoroutineScope()
     val label = { typeId: String -> container.triggerRegistry.find(typeId)?.displayName ?: typeId }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Rules", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            Button(onClick = { onEdit(null) }) { Text("New rule") }
-        }
+    Box(Modifier.fillMaxSize()) {
         val list = rules
         when {
-            list == null -> Text("Loading…")
-            list.isEmpty() -> Text("No rules yet. A rule decides when the block screen appears.")
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            list == null -> Text("Loading…", Modifier.padding(16.dp))
+            list.isEmpty() -> Column(
+                Modifier.align(Alignment.Center).padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("No rules yet", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "A rule decides when the block screen appears and what you have to reflect on.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            else -> LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+            ) {
                 items(list, key = { it.id }) { rule ->
-                    Card(Modifier.fillMaxWidth().clickable { onEdit(rule.id) }) {
-                        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(rule.name, style = MaterialTheme.typography.titleMedium)
-                                Text(rule.condition.describe(label), style = MaterialTheme.typography.bodyMedium)
-                                Text(
-                                    "Cooldown ${rule.cooldown.inWholeMinutes} min · min ${rule.minReflectionLength} characters",
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+                    Panel(Modifier.fillMaxWidth().alpha(if (rule.enabled) 1f else 0.55f), onClick = { onEdit(rule.id) }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(rule.name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                             Switch(
                                 checked = rule.enabled,
                                 onCheckedChange = { scope.launch { container.rules.save(rule.copy(enabled = it)) } },
                             )
                         }
+                        Text(rule.condition.describe(label), style = MaterialTheme.typography.bodyMedium)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Pill("${rule.cooldown.inWholeMinutes} min cooldown", Palette.Accent)
+                            Pill("min ${rule.minReflectionLength} chars", Palette.TextSecondary)
+                        }
                     }
                 }
             }
         }
+        ExtendedFloatingActionButton(
+            onClick = { onEdit(null) },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            icon = { Icon(Icons.Filled.Add, null) },
+            text = { Text("New rule") },
+        )
     }
 }

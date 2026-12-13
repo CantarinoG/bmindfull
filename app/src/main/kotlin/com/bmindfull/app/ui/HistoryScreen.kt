@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
+import com.bmindfull.app.ui.theme.Palette
+import com.bmindfull.app.ui.theme.Panel
+import com.bmindfull.app.ui.theme.Pill
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,13 +34,12 @@ fun HistoryScreen() {
     val container = (context.applicationContext as BMindfullApp).container
     val items by container.reflections.observeAll().collectAsStateWithLifecycle(null)
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
-        Text("History", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 12.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         val list = items
         when {
             list == null -> Text("Loading…")
-            list.isEmpty() -> Text("Nothing yet. Blocks and your reflections will show up here.")
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            list.isEmpty() -> Text("Nothing yet. Blocks and your reflections will show up here.", Modifier.padding(top = 16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 8.dp)) {
                 items(list, key = { it.id }) { HistoryCard(it) }
             }
         }
@@ -48,21 +49,25 @@ fun HistoryScreen() {
 @Composable
 private fun HistoryCard(r: Reflection) {
     val format = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row {
-                Text(r.ruleName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(statusLabel(r.status), style = MaterialTheme.typography.labelLarge)
-            }
-            Text(format.format(Date(r.createdAtMillis)), style = MaterialTheme.typography.bodySmall)
-            r.reasons.forEach { Text("• ${it.message}", style = MaterialTheme.typography.bodyMedium) }
-            if (r.viaVoice) Text("🎤 Voice reflection", style = MaterialTheme.typography.labelMedium)
-            when {
-                r.text != null -> Text("“${r.text}”", style = MaterialTheme.typography.bodyMedium)
-                r.viaVoice -> Text("(recording not transcribed yet)", style = MaterialTheme.typography.bodySmall)
-            }
-            r.verdictNote?.let { Text("AI: $it", style = MaterialTheme.typography.bodySmall) }
+    val (label, color) = when (r.status) {
+        ReflectionStatus.Accepted -> "Accepted" to Palette.Success
+        ReflectionStatus.Rejected -> "Rejected" to Palette.Danger
+        ReflectionStatus.PendingVerification -> "Awaiting check" to Palette.Warning
+        ReflectionStatus.Blocked -> "Blocked" to Palette.TextSecondary
+    }
+    Panel(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(r.ruleName, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Pill(label, color)
         }
+        Text(format.format(Date(r.createdAtMillis)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        r.reasons.forEach { Text("• ${it.message}", style = MaterialTheme.typography.bodyMedium) }
+        if (r.viaVoice) Pill("Voice", Palette.Accent)
+        when {
+            r.text != null -> Text("“${r.text}”", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            r.viaVoice -> Text("(recording not transcribed yet)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        r.verdictNote?.let { Text("AI: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
 

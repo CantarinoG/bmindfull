@@ -46,11 +46,11 @@ fun AllowedAppsScreen() {
         apps = loadLaunchableApps(context)
     }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
-        Text("Essential apps", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(vertical = 12.dp))
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Text(
             "These stay reachable from the block screen (phone, maps, ...). Needs Usage access to work.",
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         val list = apps
         if (list == null) {
