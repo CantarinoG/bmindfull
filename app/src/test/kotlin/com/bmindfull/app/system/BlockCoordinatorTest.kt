@@ -131,6 +131,41 @@ class BlockCoordinatorTest {
     }
 
     @Test
+    fun offlineReflectionLegitWhenCheckedLaterStaysAccepted() = runBlocking {
+        verdict = Verdict.Unavailable
+        coordinator.onFiring(firing(ruleA))
+        coordinator.submit("written while offline")
+
+        verdict = Verdict.Accepted
+        coordinator.recheckPending()
+        assertNull(screen.shown)
+        assertEquals(ReflectionStatus.Accepted, reflections.observeAllOnce().single().status)
+    }
+
+    @Test
+    fun offlineReflectionRejectedWhenCheckedLaterBlocksAgain() = runBlocking {
+        verdict = Verdict.Unavailable
+        coordinator.onFiring(firing(ruleA))
+        coordinator.submit("written while offline")
+        assertNull(screen.shown)
+
+        verdict = Verdict.Rejected("Not genuine")
+        coordinator.recheckPending()
+        assertEquals("Not genuine", screen.shown?.rejectionNote)
+        assertEquals(ReflectionStatus.Rejected, reflections.observeAllOnce().single().status)
+    }
+
+    @Test
+    fun stillUnavailableKeepsThePendingReflection() = runBlocking {
+        verdict = Verdict.Unavailable
+        coordinator.onFiring(firing(ruleA))
+        coordinator.submit("written while offline")
+        coordinator.recheckPending()
+        assertEquals(1, reflections.pendingVerification().size)
+        assertNull(screen.shown)
+    }
+
+    @Test
     fun restoreReshowsABlockLeftOverFromBeforeARestart() = runBlocking {
         coordinator.onFiring(firing(ruleA))
         screen.clear()
