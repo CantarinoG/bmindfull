@@ -2,7 +2,9 @@ package com.bmindfull.app.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -69,9 +71,12 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenH
     }
 
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
 
     @Suppress("UNUSED_EXPRESSION") refresh
-    val steps = buildSteps(context, settings, onOpenGemini, requestNotifications = {
+    val steps = buildSteps(context, settings, onOpenGemini, requestMicrophone = {
+        micLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+    }, requestNotifications = {
         if (Build.VERSION.SDK_INT >= 33) notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     })
 
@@ -110,7 +115,7 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenH
     }
 }
 
-private fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: () -> Unit, requestNotifications: () -> Unit): List<SetupStep> {
+private fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: () -> Unit, requestMicrophone: () -> Unit, requestNotifications: () -> Unit): List<SetupStep> {
     fun open(intent: Intent) = { context.startActivity(intent) }
     val steps = mutableListOf(
         SetupStep(
@@ -127,6 +132,13 @@ private fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: ()
             "overlay", "Display over other apps",
             "Required to show the block screen on top of everything.",
             SystemSettings.canDrawOverlays(context), false, "Open settings", open(SystemSettings.overlayIntent(context)),
+        ),
+        SetupStep(
+            "microphone", "Microphone (optional)",
+            "Lets you answer a block by recording your voice instead of typing. The clip is sent to Gemini, " +
+                "transcribed, and deleted from the phone once it has been judged.",
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
+            false, "Allow", requestMicrophone,
         ),
         SetupStep(
             "usage", "Usage access",

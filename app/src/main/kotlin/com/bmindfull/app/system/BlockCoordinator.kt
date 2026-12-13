@@ -7,6 +7,7 @@ import com.bmindfull.core.engine.RuleEngine
 import com.bmindfull.core.reflection.Reflection
 import com.bmindfull.core.reflection.ReflectionJudge
 import com.bmindfull.core.reflection.ReflectionStatus
+import com.bmindfull.core.reflection.Submission
 import com.bmindfull.core.reflection.Verdict
 import com.bmindfull.core.rule.Condition
 import com.bmindfull.core.rule.Rule
@@ -14,6 +15,14 @@ import com.bmindfull.core.rule.TriggerReason
 import com.bmindfull.core.trigger.TriggerSpec
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** What the user handed in on the block screen. */
+sealed interface UserReflection {
+    data class Text(val text: String) : UserReflection
+
+    /** A recorded clip on disk. */
+    data class Voice(val path: String) : UserReflection
+}
 
 /** What the block screen shows. */
 data class BlockUi(
@@ -24,12 +33,14 @@ data class BlockUi(
     val minLength: Int,
     /** Why the last attempt was rejected, if it was. */
     val rejectionNote: String? = null,
+    /** Changes after every judged attempt, so the screen can reset per-attempt state. */
+    val version: Long = 0,
 )
 
 /** The thing that actually covers the screen. */
 interface BlockScreen {
-    /** Called with the user's text; the screen suspends the submit button until it returns. */
-    var onSubmit: suspend (String) -> Unit
+    /** Called with what the user submitted; the screen keeps the submit button busy until it returns. */
+    var onSubmit: suspend (UserReflection) -> Unit
     fun show(ui: BlockUi)
     fun hide()
 }
@@ -44,6 +55,7 @@ class BlockCoordinator(
     private val engine: RuleEngine,
     private val screen: BlockScreen,
     private val judge: ReflectionJudge,
+    private val audio: AudioFiles,
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) : FiringHandler {
     private val lock = Mutex()
@@ -77,16 +89,22 @@ class BlockCoordinator(
      */
     suspend fun recheckPending() = lock.withLock {
         for (pending in reflections.pendingVerification()) {
-            val text = pending.text ?: continue
             val rule = ruleFor(pending.ruleId)
-            val now = nowMillis()
-            when (val verdict = judge.judge(rule, text)) {
-                Verdict.Accepted ->
-                    reflections.update(pending.copy(status = ReflectionStatus.Accepted, verdictNote = null, updatedAtMillis = now))
-                is Verdict.Rejected ->
-                    reflections.update(pending.copy(status = ReflectionStatus.Rejected, verdictNote = verdict.note, updatedAtMillis = now))
-                Verdict.Unavailable -> return@withLock // Still can't judge; try again later.
+            val submission = submissionFor(pending)
+            if (submission == null) {
+                reflections.update(
+                    pending.copy(
+                        status = ReflectionStatus.Rejected,
+                        verdictNote = "The recording was lost. Please reflect again.",
+                        audioPath = null,
+                        updatedAtMillis = nowMillis(),
+                    ),
+                )
+                continue
             }
+            val updated = judgeReflection(pending, rule, submission)
+            if (updated.status == ReflectionStatus.PendingVerification) return@withLock // Still can't judge.
+            reflections.update(updated)
         }
         if (active == null) showNext()
     }
@@ -100,29 +118,64 @@ class BlockCoordinator(
         ),
     )
 
-    suspend fun submit(text: String) = lock.withLock {
+    suspend fun submit(input: UserReflection) = lock.withLock {
         val current = active ?: return@withLock
         val rule = ruleFor(current.ruleId)
-        val trimmed = text.trim()
-        if (trimmed.length < rule.minReflectionLength) return@withLock
-
-        val now = nowMillis()
-        when (val verdict = judge.judge(rule, trimmed)) {
-            Verdict.Accepted -> {
-                reflections.update(current.copy(text = trimmed, status = ReflectionStatus.Accepted, verdictNote = null, updatedAtMillis = now))
-                finish(rule)
+        val (base, submission) = when (input) {
+            is UserReflection.Text -> {
+                val trimmed = input.text.trim()
+                if (trimmed.length < rule.minReflectionLength) return@withLock
+                current to Submission.Text(trimmed)
             }
-            Verdict.Unavailable -> {
-                reflections.update(current.copy(text = trimmed, status = ReflectionStatus.PendingVerification, updatedAtMillis = now))
-                finish(rule)
-            }
-            is Verdict.Rejected -> {
-                val rejected = current.copy(text = trimmed, status = ReflectionStatus.Rejected, verdictNote = verdict.note, updatedAtMillis = now)
-                reflections.update(rejected)
-                active = rejected
-                screen.show(rejected.toUi(rule))
+            is UserReflection.Voice -> {
+                val bytes = audio.read(input.path) ?: return@withLock
+                current.copy(audioPath = input.path) to Submission.Audio(bytes, AUDIO_MIME_TYPE)
             }
         }
+
+        val updated = judgeReflection(base, rule, submission)
+        reflections.update(updated)
+        if (updated.status == ReflectionStatus.Rejected) {
+            active = updated
+            screen.show(updated.toUi(rule))
+        } else {
+            finish(rule)
+        }
+    }
+
+    private fun submissionFor(reflection: Reflection): Submission? = when {
+        reflection.audioPath != null -> audio.read(reflection.audioPath!!)?.let { Submission.Audio(it, AUDIO_MIME_TYPE) }
+        reflection.text != null -> Submission.Text(reflection.text!!)
+        else -> null
+    }
+
+    /** Asks the judge and returns the reflection as it should now be stored. */
+    private suspend fun judgeReflection(base: Reflection, rule: Rule, submission: Submission): Reflection {
+        val now = nowMillis()
+        val typed = (submission as? Submission.Text)?.text
+        val voice = submission is Submission.Audio
+        val updated = when (val verdict = judge.judge(rule, submission)) {
+            is Verdict.Accepted -> {
+                val text = typed ?: verdict.transcript
+                val spoken = text?.trim()?.length ?: 0
+                if (voice && spoken < rule.minReflectionLength) {
+                    base.copy(
+                        text = text, viaVoice = true, status = ReflectionStatus.Rejected, updatedAtMillis = now,
+                        verdictNote = "Your recording was too short: ${rule.minReflectionLength} characters are needed, I heard $spoken.",
+                    )
+                } else {
+                    base.copy(text = text, viaVoice = voice, status = ReflectionStatus.Accepted, verdictNote = null, updatedAtMillis = now)
+                }
+            }
+            is Verdict.Rejected ->
+                base.copy(text = typed ?: verdict.transcript, viaVoice = voice, status = ReflectionStatus.Rejected, verdictNote = verdict.note, updatedAtMillis = now)
+            Verdict.Unavailable ->
+                base.copy(text = typed ?: base.text, viaVoice = voice, status = ReflectionStatus.PendingVerification, updatedAtMillis = now)
+        }
+        // The clip is only kept while it still needs to be judged.
+        if (updated.status == ReflectionStatus.PendingVerification) return updated
+        updated.audioPath?.let(audio::delete)
+        return updated.copy(audioPath = null)
     }
 
     private suspend fun finish(rule: Rule) {
@@ -148,9 +201,11 @@ class BlockCoordinator(
         prompt = rule.reflectionPrompt.ifBlank { DEFAULT_PROMPT },
         minLength = rule.minReflectionLength,
         rejectionNote = if (status == ReflectionStatus.Rejected) verdictNote else null,
+        version = updatedAtMillis,
     )
 
     companion object {
+        const val AUDIO_MIME_TYPE = "audio/aac"
         const val DEFAULT_PROMPT = "Why did this happen, and what do you want to do next?"
 
         val TEST_RULE = Rule(

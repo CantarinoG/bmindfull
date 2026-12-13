@@ -10,6 +10,7 @@ import com.bmindfull.core.engine.Firing
 import com.bmindfull.core.engine.RuleEngine
 import com.bmindfull.core.reflection.ReflectionJudge
 import com.bmindfull.core.reflection.ReflectionStatus
+import com.bmindfull.core.reflection.Submission
 import com.bmindfull.core.reflection.Verdict
 import com.bmindfull.core.rule.Condition
 import com.bmindfull.core.rule.Rule
@@ -26,8 +27,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+private class FakeAudio : AudioFiles {
+    val files = mutableMapOf<String, ByteArray>()
+    override fun read(path: String) = files[path]
+    override fun delete(path: String) { files.remove(path) }
+}
+
 private class FakeScreen : BlockScreen {
-    override var onSubmit: suspend (String) -> Unit = {}
+    override var onSubmit: suspend (UserReflection) -> Unit = {}
     var shown: BlockUi? = null
     fun clear() { shown = null }
     override fun show(ui: BlockUi) { shown = ui }
@@ -40,7 +47,9 @@ class BlockCoordinatorTest {
     private lateinit var reflections: ReflectionRepository
     private lateinit var rules: RuleRepository
     private val screen = FakeScreen()
-    private var verdict: Verdict = Verdict.Accepted
+    private var verdict: Verdict = Verdict.Accepted()
+    private val audio = FakeAudio()
+    private var lastSubmission: Submission? = null
     private var judged = 0
     private lateinit var coordinator: BlockCoordinator
 
@@ -59,7 +68,8 @@ class BlockCoordinatorTest {
         rules.save(ruleB)
         coordinator = BlockCoordinator(
             rules, reflections, RuleEngine(TriggerRegistry(emptyList())) { 0 }, screen,
-            ReflectionJudge { _, _ -> judged++; verdict },
+            ReflectionJudge { _, submission -> judged++; lastSubmission = submission; verdict },
+            audio,
         ) { 5_000 }
     }
 
@@ -84,7 +94,7 @@ class BlockCoordinatorTest {
     @Test
     fun acceptedReflectionUnblocks() = runBlocking {
         coordinator.onFiring(firing(ruleA))
-        coordinator.submit("  a thoughtful answer  ")
+        coordinator.submit(UserReflection.Text("  a thoughtful answer  "))
         assertNull(screen.shown)
         val saved = reflections.observeAllOnce().single()
         assertEquals(ReflectionStatus.Accepted, saved.status)
@@ -94,7 +104,7 @@ class BlockCoordinatorTest {
     @Test
     fun tooShortTextIsNotEvenJudged() = runBlocking {
         coordinator.onFiring(firing(ruleA))
-        coordinator.submit("short")
+        coordinator.submit(UserReflection.Text("short"))
         assertEquals(0, judged)
         assertEquals("Rule A", screen.shown?.ruleName)
     }
@@ -103,7 +113,7 @@ class BlockCoordinatorTest {
     fun rejectedReflectionStaysBlockedWithTheNote() = runBlocking {
         verdict = Verdict.Rejected("Too vague")
         coordinator.onFiring(firing(ruleA))
-        coordinator.submit("not really thinking here")
+        coordinator.submit(UserReflection.Text("not really thinking here"))
         assertEquals("Too vague", screen.shown?.rejectionNote)
         assertEquals(ReflectionStatus.Rejected, reflections.observeAllOnce().single().status)
     }
@@ -112,7 +122,7 @@ class BlockCoordinatorTest {
     fun unavailableJudgeUnblocksAndQueuesTheTextForLater() = runBlocking {
         verdict = Verdict.Unavailable
         coordinator.onFiring(firing(ruleA))
-        coordinator.submit("written while offline")
+        coordinator.submit(UserReflection.Text("written while offline"))
         assertNull(screen.shown)
         val pending = reflections.pendingVerification().single()
         assertEquals("written while offline", pending.text)
@@ -126,7 +136,7 @@ class BlockCoordinatorTest {
         assertEquals(2, reflections.observeAllOnce().size)
         assertEquals("Rule A", screen.shown?.ruleName)
 
-        coordinator.submit("a".repeat(10))
+        coordinator.submit(UserReflection.Text("a".repeat(10)))
         assertEquals("Rule B", screen.shown?.ruleName)
     }
 
@@ -134,9 +144,9 @@ class BlockCoordinatorTest {
     fun offlineReflectionLegitWhenCheckedLaterStaysAccepted() = runBlocking {
         verdict = Verdict.Unavailable
         coordinator.onFiring(firing(ruleA))
-        coordinator.submit("written while offline")
+        coordinator.submit(UserReflection.Text("written while offline"))
 
-        verdict = Verdict.Accepted
+        verdict = Verdict.Accepted()
         coordinator.recheckPending()
         assertNull(screen.shown)
         assertEquals(ReflectionStatus.Accepted, reflections.observeAllOnce().single().status)
@@ -146,7 +156,7 @@ class BlockCoordinatorTest {
     fun offlineReflectionRejectedWhenCheckedLaterBlocksAgain() = runBlocking {
         verdict = Verdict.Unavailable
         coordinator.onFiring(firing(ruleA))
-        coordinator.submit("written while offline")
+        coordinator.submit(UserReflection.Text("written while offline"))
         assertNull(screen.shown)
 
         verdict = Verdict.Rejected("Not genuine")
@@ -159,10 +169,80 @@ class BlockCoordinatorTest {
     fun stillUnavailableKeepsThePendingReflection() = runBlocking {
         verdict = Verdict.Unavailable
         coordinator.onFiring(firing(ruleA))
-        coordinator.submit("written while offline")
+        coordinator.submit(UserReflection.Text("written while offline"))
         coordinator.recheckPending()
         assertEquals(1, reflections.pendingVerification().size)
         assertNull(screen.shown)
+    }
+
+    @Test
+    fun voiceReflectionIsJudgedAsAudioAndStoredAsItsTranscript() = runBlocking {
+        audio.files["clip1"] = byteArrayOf(1, 2)
+        verdict = Verdict.Accepted("I was avoiding a hard task")
+        coordinator.onFiring(firing(ruleA))
+        coordinator.submit(UserReflection.Voice("clip1"))
+
+        assertNull(screen.shown)
+        assertEquals("audio/aac", (lastSubmission as Submission.Audio).mimeType)
+        val saved = reflections.observeAllOnce().single()
+        assertEquals(ReflectionStatus.Accepted, saved.status)
+        assertEquals("I was avoiding a hard task", saved.text)
+        assertEquals(true, saved.viaVoice)
+        assertNull(saved.audioPath)
+        assertEquals(emptyMap<String, ByteArray>(), audio.files) // the clip is deleted after a final verdict
+    }
+
+    @Test
+    fun voiceReflectionTooShortWhenTranscribedIsRejectedLocally() = runBlocking {
+        audio.files["clip1"] = byteArrayOf(1)
+        verdict = Verdict.Accepted("short")
+        coordinator.onFiring(firing(ruleA)) // needs 10 characters
+        coordinator.submit(UserReflection.Voice("clip1"))
+
+        assertEquals(true, screen.shown?.rejectionNote?.contains("too short"))
+        assertEquals(ReflectionStatus.Rejected, reflections.observeAllOnce().single().status)
+    }
+
+    @Test
+    fun rejectedVoiceReflectionKeepsTheTranscriptAndDropsTheClip() = runBlocking {
+        audio.files["clip1"] = byteArrayOf(1)
+        verdict = Verdict.Rejected("Not genuine", "blah blah")
+        coordinator.onFiring(firing(ruleA))
+        coordinator.submit(UserReflection.Voice("clip1"))
+
+        assertEquals("Not genuine", screen.shown?.rejectionNote)
+        assertEquals("blah blah", reflections.observeAllOnce().single().text)
+        assertEquals(emptyMap<String, ByteArray>(), audio.files)
+    }
+
+    @Test
+    fun offlineVoiceReflectionKeepsTheClipUntilItCanBeJudged() = runBlocking {
+        audio.files["clip1"] = byteArrayOf(9)
+        verdict = Verdict.Unavailable
+        coordinator.onFiring(firing(ruleA))
+        coordinator.submit(UserReflection.Voice("clip1"))
+        assertNull(screen.shown)
+        assertEquals("clip1", reflections.pendingVerification().single().audioPath)
+        assertEquals(1, audio.files.size)
+
+        verdict = Verdict.Accepted("I was procrastinating on purpose")
+        coordinator.recheckPending()
+        val saved = reflections.observeAllOnce().single()
+        assertEquals(ReflectionStatus.Accepted, saved.status)
+        assertEquals("I was procrastinating on purpose", saved.text)
+        assertEquals(emptyMap<String, ByteArray>(), audio.files)
+    }
+
+    @Test
+    fun aLostRecordingBlocksAgainInsteadOfBeingForgotten() = runBlocking {
+        audio.files["clip1"] = byteArrayOf(9)
+        verdict = Verdict.Unavailable
+        coordinator.onFiring(firing(ruleA))
+        coordinator.submit(UserReflection.Voice("clip1"))
+        audio.files.clear()
+
+        coordinator.recheckPending()
+        assertEquals(true, screen.shown?.rejectionNote?.contains("lost"))
     }
 
     @Test
@@ -170,7 +250,7 @@ class BlockCoordinatorTest {
         coordinator.onFiring(firing(ruleA))
         screen.clear()
         val fresh = BlockCoordinator(
-            rules, reflections, RuleEngine(TriggerRegistry(emptyList())) { 0 }, screen, ReflectionJudge { _, _ -> verdict },
+            rules, reflections, RuleEngine(TriggerRegistry(emptyList())) { 0 }, screen, ReflectionJudge { _, _ -> verdict }, audio,
         )
         fresh.restore()
         assertEquals("Rule A", screen.shown?.ruleName)
@@ -180,7 +260,7 @@ class BlockCoordinatorTest {
     fun testBlockCanBeFiredAndCompleted() = runBlocking {
         coordinator.fireTest()
         assertEquals("Test block", screen.shown?.ruleName)
-        coordinator.submit("x".repeat(20))
+        coordinator.submit(UserReflection.Text("x".repeat(20)))
         assertNull(screen.shown)
     }
 }
