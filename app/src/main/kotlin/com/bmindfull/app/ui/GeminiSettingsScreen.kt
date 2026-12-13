@@ -35,6 +35,8 @@ import com.bmindfull.app.BMindfullApp
 import com.bmindfull.app.data.AppSettings
 import com.bmindfull.core.ai.GeminiException
 import com.bmindfull.core.ai.GeminiModel
+import com.bmindfull.core.ai.pickModel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -60,7 +62,14 @@ fun GeminiSettingsScreen() {
             loading = true
             status = try {
                 models = container.gemini.listModels(key)
-                "Key works. ${models.size} models available."
+                val current = container.settings.settings.first().geminiModel
+                val chosen = pickModel(models, current)
+                if (chosen != null && chosen != current) container.settings.setModel(chosen)
+                when {
+                    chosen == null -> "Key works, but no usable models were found."
+                    chosen != current -> "Key works. \"$current\" is not available, switched to $chosen."
+                    else -> "Key works. ${models.size} models available."
+                }
             } catch (e: GeminiException) {
                 when (e.kind) {
                     GeminiException.Kind.Auth -> "Google rejected this key."
@@ -119,6 +128,9 @@ fun GeminiSettingsScreen() {
         }
 
         status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        settings.lastJudgeError?.let {
+            Text("Last verification failed: $it Reflections are let through until this is fixed.", color = MaterialTheme.colorScheme.error)
+        }
 
         Text("Verification prompt", style = MaterialTheme.typography.titleMedium)
         Text(
