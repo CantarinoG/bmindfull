@@ -19,6 +19,7 @@ class GeminiJudge(
     private val client: GeminiClient,
     private val config: suspend () -> GeminiConfig?,
     private val onError: (Exception) -> Unit = {},
+    private val onSuccess: () -> Unit = {},
 ) : ReflectionJudge {
     @Serializable
     private data class Answer(val legit: Boolean, val feedback: String = "")
@@ -30,6 +31,7 @@ class GeminiJudge(
         return try {
             val raw = client.generateJson(cfg.apiKey, cfg.model, systemPrompt(cfg), userMessage(rule, text), GeminiClient.verdictSchema)
             val answer = json.decodeFromString<Answer>(raw)
+            onSuccess()
             if (answer.legit) Verdict.Accepted
             else Verdict.Rejected(answer.feedback.ifBlank { "This does not look like a genuine reflection." })
         } catch (e: GeminiException) {

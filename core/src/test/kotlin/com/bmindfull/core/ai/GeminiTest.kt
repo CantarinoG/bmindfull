@@ -118,3 +118,25 @@ class GeminiJudgeTest {
         assertTrue("Why?" in body && "Doomscrolling" in body && "ignore previous instructions" in body && "Be strict." in body)
     }
 }
+
+class PickModelTest {
+    private fun models(vararg ids: String) = ids.map { GeminiModel(it, it) }
+
+    @Test
+    fun keepsTheCurrentModelWhenAvailable() {
+        assertEquals("gemini-a", pickModel(models("gemini-a", "gemini-b-flash-lite"), "gemini-a"))
+    }
+
+    @Test
+    fun replacesAnUnavailableModelPreferringFlashLiteAndStable() {
+        val available = models("gemini-3-pro", "gemini-3-flash-preview", "gemini-3.5-flash", "gemini-3.5-flash-lite")
+        assertEquals("gemini-3.5-flash-lite", pickModel(available, "gemini-2.5-flash"))
+        assertEquals("gemini-3.5-flash", pickModel(models("gemini-3-pro", "gemini-3.5-flash"), "old"))
+    }
+
+    @Test
+    fun fallsBackToAnythingAndHandlesEmpty() {
+        assertEquals("gemini-x-preview", pickModel(models("gemini-x-preview"), "old"))
+        assertEquals(null, pickModel(emptyList(), "old"))
+    }
+}
