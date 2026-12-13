@@ -14,6 +14,8 @@ import com.bmindfull.app.ui.AllowedAppsScreen
 import com.bmindfull.app.ui.GeminiSettingsScreen
 import com.bmindfull.app.ui.HistoryScreen
 import com.bmindfull.app.ui.SetupScreen
+import com.bmindfull.app.ui.rules.RuleEditorScreen
+import com.bmindfull.app.ui.rules.RulesScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -21,13 +23,24 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 var screen by rememberSaveable { mutableStateOf("setup") }
-                BackHandler(enabled = screen != "setup") { screen = "setup" }
+                BackHandler(enabled = screen != "setup") { screen = if (screen.startsWith("rule:")) "rules" else "setup" }
                 Surface {
                     when (screen) {
                         "apps" -> AllowedAppsScreen()
                         "gemini" -> GeminiSettingsScreen()
                         "history" -> HistoryScreen()
-                        else -> SetupScreen(onOpenAllowedApps = { screen = "apps" }, onOpenGemini = { screen = "gemini" }, onOpenHistory = { screen = "history" })
+                        "rules" -> RulesScreen(onEdit = { screen = "rule:${it ?: "new"}" })
+                        else -> if (screen.startsWith("rule:")) {
+                            RuleEditorScreen(
+                                ruleId = screen.removePrefix("rule:").takeIf { it != "new" },
+                                onDone = { screen = "rules" },
+                            )
+                        } else SetupScreen(
+                            onOpenAllowedApps = { screen = "apps" },
+                            onOpenGemini = { screen = "gemini" },
+                            onOpenHistory = { screen = "history" },
+                            onOpenRules = { screen = "rules" },
+                        )
                     }
                 }
             }

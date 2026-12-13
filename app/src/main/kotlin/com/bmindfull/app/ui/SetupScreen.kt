@@ -57,7 +57,7 @@ private data class SetupStep(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenHistory: () -> Unit) {
+fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenHistory: () -> Unit, onOpenRules: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as BMindfullApp).container
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -103,6 +103,7 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenH
         }
 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onOpenRules) { Text("Rules") }
             OutlinedButton(onClick = onOpenAllowedApps) { Text("Essential apps (${settings.allowedApps.size})") }
             OutlinedButton(onClick = onOpenGemini) { Text("Gemini") }
             OutlinedButton(onClick = onOpenHistory) { Text("History") }
