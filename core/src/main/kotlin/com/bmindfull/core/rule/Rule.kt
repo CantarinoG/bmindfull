@@ -11,6 +11,8 @@ data class Rule(
     val cooldown: Duration = 0.minutes,
     /** What the user should reflect about when this rule fires. */
     val reflectionPrompt: String = "",
+    /** Instructions for the AI judging this rule's reflections. Blank uses the app-wide default. */
+    val verificationPrompt: String = "",
     val minReflectionLength: Int = 0,
     val enabled: Boolean = true,
 ) {
