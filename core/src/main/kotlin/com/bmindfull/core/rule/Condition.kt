@@ -70,3 +70,17 @@ sealed interface Condition {
         fun fromJson(text: String): Condition = codec.decodeFromString(serializer(), text)
     }
 }
+
+/** One-line summary such as `Low battery OR (No internet AND Every X minutes)`. [label] names a trigger type. */
+fun Condition.describe(label: (typeId: String) -> String): String = describe(label, topLevel = true)
+
+private fun Condition.describe(label: (String) -> String, topLevel: Boolean): String = when (this) {
+    is Condition.Leaf -> label(trigger.typeId)
+    is Condition.And -> children.join(" AND ", label, topLevel)
+    is Condition.Or -> children.join(" OR ", label, topLevel)
+}
+
+private fun List<Condition>.join(separator: String, label: (String) -> String, topLevel: Boolean): String {
+    val text = joinToString(separator) { it.describe(label, topLevel = false) }
+    return if (size > 1 && !topLevel) "($text)" else text
+}

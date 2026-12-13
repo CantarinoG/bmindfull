@@ -69,3 +69,19 @@ class ConditionJsonTest {
         assertEquals(tree, Condition.fromJson(tree.toJson()))
     }
 }
+
+class ConditionDescribeTest {
+    private fun leaf(id: String) = Condition.Leaf(id, TriggerSpec(id))
+    private val name = { typeId: String -> typeId.uppercase() }
+
+    @Test
+    fun describesNestedGroupsWithParenthesesOnlyWhereNeeded() {
+        assertEquals("A", leaf("a").describe(name))
+        assertEquals("A", Condition.And(listOf(leaf("a"))).describe(name))
+        assertEquals("A OR B", Condition.Or(listOf(leaf("a"), leaf("b"))).describe(name))
+        assertEquals(
+            "A AND (B OR C)",
+            Condition.And(listOf(leaf("a"), Condition.Or(listOf(leaf("b"), leaf("c"))))).describe(name),
+        )
+    }
+}
