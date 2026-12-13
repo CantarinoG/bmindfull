@@ -35,6 +35,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bmindfull.app.BMindfullApp
 import com.bmindfull.app.data.AppSettings
+import com.bmindfull.app.system.ForegroundAppDetector
 import com.bmindfull.app.system.MonitorController
 import com.bmindfull.app.system.SystemSettings
 import kotlinx.coroutines.launch
@@ -51,7 +52,7 @@ private data class SetupStep(
 )
 
 @Composable
-fun SetupScreen() {
+fun SetupScreen(onOpenAllowedApps: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as BMindfullApp).container
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -93,6 +94,11 @@ fun SetupScreen() {
             }
         }
 
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = onOpenAllowedApps) { Text("Essential apps (${settings.allowedApps.size})") }
+            OutlinedButton(onClick = { scope.launch { container.coordinator.fireTest() } }) { Text("Test block screen") }
+        }
+
         Text("Setup", style = MaterialTheme.typography.titleMedium)
         steps.forEach { step -> StepCard(step) { done -> scope.launch { container.settings.setStepAcknowledged(step.id, done) } } }
         Spacer(Modifier.padding(8.dp))
@@ -111,6 +117,12 @@ private fun buildSteps(context: Context, settings: AppSettings, requestNotificat
             "overlay", "Display over other apps",
             "Required to show the block screen on top of everything.",
             SystemSettings.canDrawOverlays(context), false, "Open settings", open(SystemSettings.overlayIntent(context)),
+        ),
+        SetupStep(
+            "usage", "Usage access",
+            "Lets the block notice which app is open, so essential apps work without opening a loophole.",
+            ForegroundAppDetector(context).hasAccess(), false, "Open settings",
+            open(ForegroundAppDetector.settingsIntent()),
         ),
         SetupStep(
             "battery", "Unrestricted battery",
