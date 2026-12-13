@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** Foreground service that keeps the rule engine alive in the background. */
@@ -34,8 +35,12 @@ class MonitorService : Service() {
         )
         if (!running) {
             running = true
-            val monitor = (application as BMindfullApp).container.monitor
-            scope.launch { monitor.run() }
+            val container = (application as BMindfullApp).container
+            scope.launch { container.monitor.run() }
+            // Reflections written offline are judged as soon as the internet is back.
+            scope.launch {
+                Connectivity.online(applicationContext).filter { it }.collect { container.coordinator.recheckPending() }
+            }
         }
         return START_STICKY
     }

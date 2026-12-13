@@ -1,6 +1,7 @@
 package com.bmindfull.app.data
 
 import androidx.datastore.core.DataStore
+import com.bmindfull.core.ai.GeminiConfig
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -67,6 +68,13 @@ class SettingsRepository(
     /** Blank clears the key. */
     suspend fun setApiKey(key: String) = store.edit {
         if (key.isBlank()) it.remove(API_KEY) else it[API_KEY] = cipher.encrypt(key.trim())
+    }
+
+    /** Everything the judge needs, or null while no API key is set. */
+    suspend fun geminiConfig(): GeminiConfig? {
+        val key = apiKey() ?: return null
+        val s = settings.first()
+        return GeminiConfig(key, s.geminiModel, s.verificationPrompt)
     }
 
     suspend fun apiKey(): String? = store.data.first()[API_KEY]?.let(cipher::decrypt)
