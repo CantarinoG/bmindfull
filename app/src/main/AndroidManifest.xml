@@ -36,6 +36,16 @@
                 android:value="Continuously evaluates user-configured triggers to show a reflection prompt" />
         </service>
 
+        <service
+            android:name=".triggers.NotificationWatcherService"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".system.BootReceiver"
             android:exported="true">
