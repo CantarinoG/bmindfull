@@ -52,7 +52,7 @@ private data class SetupStep(
 )
 
 @Composable
-fun SetupScreen(onOpenAllowedApps: () -> Unit) {
+fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as BMindfullApp).container
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -68,7 +68,7 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit) {
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
 
     @Suppress("UNUSED_EXPRESSION") refresh
-    val steps = buildSteps(context, settings, requestNotifications = {
+    val steps = buildSteps(context, settings, onOpenGemini, requestNotifications = {
         if (Build.VERSION.SDK_INT >= 33) notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     })
 
@@ -96,6 +96,7 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit) {
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onOpenAllowedApps) { Text("Essential apps (${settings.allowedApps.size})") }
+            OutlinedButton(onClick = onOpenGemini) { Text("Gemini") }
             OutlinedButton(onClick = { scope.launch { container.coordinator.fireTest() } }) { Text("Test block screen") }
         }
 
@@ -105,9 +106,14 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit) {
     }
 }
 
-private fun buildSteps(context: Context, settings: AppSettings, requestNotifications: () -> Unit): List<SetupStep> {
+private fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: () -> Unit, requestNotifications: () -> Unit): List<SetupStep> {
     fun open(intent: Intent) = { context.startActivity(intent) }
     val steps = mutableListOf(
+        SetupStep(
+            "gemini", "Gemini API key",
+            "Needed to judge your reflections. Without it, reflections are saved unverified and never block you.",
+            settings.hasApiKey, false, "Set up", onOpenGemini,
+        ),
         SetupStep(
             "notifications", "Notifications",
             "Lets the always-on service show its status notification.",
