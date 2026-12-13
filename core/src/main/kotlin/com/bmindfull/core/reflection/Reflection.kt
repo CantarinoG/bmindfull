@@ -23,7 +23,12 @@ data class Reflection(
     val ruleName: String,
     /** The triggers that caused this block (shown on the overlay). */
     val reasons: List<TriggerReason>,
+    /** Typed text, or the transcript of a voice reflection once Gemini has produced it. */
     val text: String? = null,
+    /** True if the user answered by voice. */
+    val viaVoice: Boolean = false,
+    /** Recorded clip waiting to be judged (kept only until a final verdict). */
+    val audioPath: String? = null,
     val status: ReflectionStatus = ReflectionStatus.Blocked,
     /** Verifier's explanation, shown when rejected. */
     val verdictNote: String? = null,
