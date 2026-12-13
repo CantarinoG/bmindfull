@@ -8,7 +8,11 @@ import com.bmindfull.app.data.ReflectionRepository
 import com.bmindfull.app.data.RuleRepository
 import com.bmindfull.app.data.SettingsRepository
 import com.bmindfull.app.system.Monitor
-import com.bmindfull.app.system.RecordingFiringHandler
+import com.bmindfull.app.system.BlockCoordinator
+import com.bmindfull.app.system.BlockScreen
+import com.bmindfull.app.system.BlockUi
+import com.bmindfull.core.reflection.ReflectionJudge
+import com.bmindfull.core.reflection.Verdict
 import com.bmindfull.core.engine.RuleEngine
 import com.bmindfull.core.trigger.TriggerRegistry
 
@@ -25,5 +29,15 @@ class AppContainer(context: Context) {
     /** Trigger plugins are registered here as they are added. */
     val triggerRegistry = TriggerRegistry(emptyList())
     val engine = RuleEngine(triggerRegistry) { System.currentTimeMillis() }
-    val monitor = Monitor(rules, engine, RecordingFiringHandler(reflections))
+
+    // Placeholders until the overlay (next commit) and Gemini judge (step 6) exist.
+    private val screen = object : BlockScreen {
+        override var onSubmit: suspend (String) -> Unit = {}
+        override fun show(ui: BlockUi) {}
+        override fun hide() {}
+    }
+    private val judge = ReflectionJudge { _, _ -> Verdict.Accepted }
+
+    val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge)
+    val monitor = Monitor(rules, engine, coordinator)
 }

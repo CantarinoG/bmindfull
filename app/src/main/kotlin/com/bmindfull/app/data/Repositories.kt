@@ -31,6 +31,10 @@ class ReflectionRepository(private val dao: ReflectionDao) {
     suspend fun pendingVerification(): List<Reflection> =
         dao.withStatus(listOf(ReflectionStatus.PendingVerification)).map { it.toDomain() }
 
+    /** Blocks that should currently be on screen: waiting for text, or text that was rejected. */
+    suspend fun blocking(): List<Reflection> =
+        dao.withStatus(listOf(ReflectionStatus.Blocked, ReflectionStatus.Rejected)).map { it.toDomain() }
+
     /** Blocks that are still unresolved: no text yet, or text awaiting/failing verification. */
     suspend fun unresolved(): List<Reflection> =
         dao.withStatus(
