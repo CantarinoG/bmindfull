@@ -1,0 +1,53 @@
+package com.bmindfull.core.rule
+
+import com.bmindfull.core.trigger.TriggerSpec
+import com.bmindfull.core.trigger.TriggerState
+
+/** Why a rule fired: the specific trigger that held, so the overlay can show it. */
+data class TriggerReason(val leafId: String, val typeId: String, val message: String)
+
+sealed interface Evaluation {
+    data object Inactive : Evaluation
+    data class Active(val reasons: List<TriggerReason>) : Evaluation
+}
+
+/** AND/OR tree over triggers. */
+sealed interface Condition {
+    /** A single trigger. [id] must be unique within a rule. */
+    data class Leaf(val id: String, val trigger: TriggerSpec) : Condition
+
+    data class And(val children: List<Condition>) : Condition {
+        init { require(children.isNotEmpty()) { "And needs at least one child" } }
+    }
+
+    data class Or(val children: List<Condition>) : Condition {
+        init { require(children.isNotEmpty()) { "Or needs at least one child" } }
+    }
+
+    fun leaves(): List<Leaf> = when (this) {
+        is Leaf -> listOf(this)
+        is And -> children.flatMap { it.leaves() }
+        is Or -> children.flatMap { it.leaves() }
+    }
+
+    /**
+     * Evaluates against current leaf states (keyed by [Leaf.id]; a missing leaf counts as
+     * inactive). For Or, only the branches that actually hold contribute reasons.
+     */
+    fun evaluate(states: Map<String, TriggerState>): Evaluation = when (this) {
+        is Leaf -> when (val s = states[id]) {
+            is TriggerState.Active -> Evaluation.Active(listOf(TriggerReason(id, trigger.typeId, s.message)))
+            else -> Evaluation.Inactive
+        }
+        is And -> {
+            val results = children.map { it.evaluate(states) }
+            if (results.all { it is Evaluation.Active }) {
+                Evaluation.Active(results.flatMap { (it as Evaluation.Active).reasons })
+            } else Evaluation.Inactive
+        }
+        is Or -> {
+            val active = children.map { it.evaluate(states) }.filterIsInstance<Evaluation.Active>()
+            if (active.isEmpty()) Evaluation.Inactive else Evaluation.Active(active.flatMap { it.reasons })
+        }
+    }
+}
