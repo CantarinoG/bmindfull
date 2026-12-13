@@ -132,9 +132,9 @@ fun GeminiSettingsScreen() {
             Text("Last verification failed: $it Reflections are let through until this is fixed.", color = MaterialTheme.colorScheme.error)
         }
 
-        Text("Verification prompt", style = MaterialTheme.typography.titleMedium)
+        Text("Default verification prompt", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Instructions for the AI that decides whether a reflection is genuine.",
+            "Instructions for the AI that decides whether a reflection is genuine. Used by every rule that does not set its own verification prompt.",
             style = MaterialTheme.typography.bodySmall,
         )
         OutlinedTextField(
