@@ -15,7 +15,7 @@ docker run --rm \
   -v bmindfull-android-home:/root/.android \
   -w /project \
   "$IMAGE_NAME" \
-  bash -c "gradle $TASKS --no-daemon --console=plain; status=\$?; chown -R $(id -u):$(id -g) /project/app/build /project/core/build /project/.gradle /project/build /project/.kotlin 2>/dev/null; exit \$status"
+  bash -c "gradle $TASKS --no-daemon --console=plain; status=\$?; chown -R $(id -u):$(id -g) /project/app/build /project/app/schemas /project/core/build /project/.gradle /project/build /project/.kotlin 2>/dev/null; exit \$status"
 
 echo ""
 echo "Done. APK (if built) is under app/build/outputs/apk/"
