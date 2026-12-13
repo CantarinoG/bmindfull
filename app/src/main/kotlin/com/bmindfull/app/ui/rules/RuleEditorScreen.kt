@@ -43,6 +43,7 @@ import com.bmindfull.app.BMindfullApp
 import com.bmindfull.app.system.Capabilities
 import com.bmindfull.app.triggers.LocationSource
 import com.bmindfull.app.ui.AppPickerDialog
+import com.bmindfull.app.ui.PromptTesterDialog
 import com.bmindfull.core.trigger.Capability
 import com.bmindfull.core.trigger.Params
 import com.bmindfull.core.rule.Condition
@@ -131,6 +132,9 @@ fun RuleEditorScreen(ruleId: String?, onDone: () -> Unit) {
             label = { Text("Verification prompt (blank = default)") },
             supportingText = { Text("Instructions for the AI that judges this rule's reflections.") },
         )
+        var testing by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { testing = true }, modifier = Modifier.fillMaxWidth()) { Text("Test this prompt with examples") }
+        if (testing) PromptTesterDialog(verificationPrompt, reflectionPrompt) { testing = false }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(

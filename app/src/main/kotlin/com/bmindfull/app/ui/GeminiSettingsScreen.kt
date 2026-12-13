@@ -152,5 +152,8 @@ fun GeminiSettingsScreen() {
                 scope.launch { container.settings.setVerificationPrompt(AppSettings.DEFAULT_VERIFICATION_PROMPT) }
             }) { Text("Reset") }
         }
+        var testing by remember { mutableStateOf(false) }
+        OutlinedButton(onClick = { testing = true }, modifier = Modifier.fillMaxWidth()) { Text("Test this prompt with examples") }
+        if (testing) PromptTesterDialog(promptInput.orEmpty(), "", { testing = false })
     }
 }
