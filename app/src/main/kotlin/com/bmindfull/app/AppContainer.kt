@@ -9,8 +9,7 @@ import com.bmindfull.app.data.RuleRepository
 import com.bmindfull.app.data.SettingsRepository
 import com.bmindfull.app.system.Monitor
 import com.bmindfull.app.system.BlockCoordinator
-import com.bmindfull.app.system.BlockScreen
-import com.bmindfull.app.system.BlockUi
+import com.bmindfull.app.overlay.OverlayBlockScreen
 import com.bmindfull.core.reflection.ReflectionJudge
 import com.bmindfull.core.reflection.Verdict
 import com.bmindfull.core.engine.RuleEngine
@@ -30,12 +29,9 @@ class AppContainer(context: Context) {
     val triggerRegistry = TriggerRegistry(emptyList())
     val engine = RuleEngine(triggerRegistry) { System.currentTimeMillis() }
 
-    // Placeholders until the overlay (next commit) and Gemini judge (step 6) exist.
-    private val screen = object : BlockScreen {
-        override var onSubmit: suspend (String) -> Unit = {}
-        override fun show(ui: BlockUi) {}
-        override fun hide() {}
-    }
+    private val screen = OverlayBlockScreen(context, settings)
+
+    // Placeholder until the Gemini judge (step 6): accepts anything that meets the minimum length.
     private val judge = ReflectionJudge { _, _ -> Verdict.Accepted }
 
     val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge)
