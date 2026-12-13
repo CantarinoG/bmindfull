@@ -35,6 +35,7 @@ private class FakeAudio : AudioFiles {
 
 private class FakeScreen : BlockScreen {
     override var onSubmit: suspend (UserReflection) -> Unit = {}
+    override var onExitPreview: suspend () -> Unit = {}
     var shown: BlockUi? = null
     fun clear() { shown = null }
     override fun show(ui: BlockUi) { shown = ui }
@@ -262,6 +263,23 @@ class BlockCoordinatorTest {
         assertEquals("Test block", screen.shown?.ruleName)
         coordinator.submit(UserReflection.Text("x".repeat(20)))
         assertNull(screen.shown)
+    }
+
+    @Test
+    fun aPreviewCanBeExitedWithoutLeavingHistory() = runBlocking {
+        coordinator.fireTest()
+        assertEquals(true, screen.shown?.preview)
+        coordinator.exitPreview()
+        assertNull(screen.shown)
+        assertEquals(0, reflections.observeAllOnce().size)
+    }
+
+    @Test
+    fun realBlocksCannotBeExitedThroughPreview() = runBlocking {
+        coordinator.onFiring(firing(ruleA))
+        assertEquals(false, screen.shown?.preview)
+        coordinator.exitPreview()
+        assertEquals("Rule A", screen.shown?.ruleName)
     }
 }
 

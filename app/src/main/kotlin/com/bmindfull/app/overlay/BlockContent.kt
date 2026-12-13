@@ -65,6 +65,7 @@ fun BlockContent(
     onRecord: () -> Unit,
     onStopRecording: () -> Unit,
     onDiscardVoice: (String) -> Unit,
+    onExitPreview: () -> Unit = {},
 ) {
     var text by rememberSaveable(ui.reflectionId) { mutableStateOf("") }
     var submitting by remember { mutableStateOf(false) }
@@ -105,6 +106,12 @@ fun BlockContent(
             .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        if (ui.preview) Panel(Modifier.fillMaxWidth(), accent = Palette.Accent) {
+            Text("Preview", style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+            Text("Nothing is blocked. You can leave at any time.", style = MaterialTheme.typography.bodyMedium, color = Palette.TextPrimary)
+            Button(onClick = onExitPreview, modifier = Modifier.fillMaxWidth()) { Text("Exit preview") }
+        }
+
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("PAUSE", style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
             Text("Take a moment to reflect", style = MaterialTheme.typography.headlineMedium, color = Palette.TextPrimary)

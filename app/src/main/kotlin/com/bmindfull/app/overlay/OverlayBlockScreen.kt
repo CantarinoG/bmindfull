@@ -58,6 +58,7 @@ class OverlayBlockScreen(
     private val canRecord = MutableStateFlow(false)
 
     override var onSubmit: suspend (UserReflection) -> Unit = {}
+    override var onExitPreview: suspend () -> Unit = {}
 
     private class Attached(val view: View, val owner: OverlayLifecycleOwner)
 
@@ -107,6 +108,7 @@ class OverlayBlockScreen(
                                 allowedApps = allowed,
                                 canRecord = recordable,
                                 onSubmit = { onSubmit(it) },
+                                onExitPreview = { scope.launch { onExitPreview() } },
                                 onOpenApp = { enterPassThrough(it.packageName) },
                                 onRecord = {
                                     context.startActivity(
