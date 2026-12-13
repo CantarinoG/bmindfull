@@ -3,4 +3,5 @@
     <string name="app_name">bmindfull</string>
     <string name="monitor_channel">Background monitoring</string>
     <string name="monitor_running">Watching your triggers</string>
+    <string name="block_guard_description">Closes the notification shade while a reflection block is showing, so it cannot be used to get around the block. Does not read your screen.</string>
 </resources>

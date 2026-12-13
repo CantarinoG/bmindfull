@@ -61,7 +61,13 @@ class OverlayBlockScreen(
 
     private class Attached(val view: View, val owner: OverlayLifecycleOwner)
 
-    private var full: Attached? = null
+    private var fullAttached: Attached? = null
+    private var full: Attached?
+        get() = fullAttached
+        set(value) {
+            fullAttached = value
+            BlockState.fullBlockShowing.value = value != null
+        }
     private var pill: Attached? = null
     private var watcher: Job? = null
 
