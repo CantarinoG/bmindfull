@@ -52,4 +52,17 @@ class SettingsRepositoryTest {
         assertNull(r.apiKey())
         assertFalse(r.settings.first().hasApiKey)
     }
+
+    @Test
+    fun monitoringFlagAndAcknowledgedSteps() = runBlocking {
+        val r = repo()
+        assertFalse(r.settings.first().monitoringEnabled)
+        r.setMonitoringEnabled(true)
+        r.setStepAcknowledged("autostart", true)
+        r.setStepAcknowledged("recents", true)
+        r.setStepAcknowledged("recents", false)
+        val s = r.settings.first()
+        assertTrue(s.monitoringEnabled)
+        assertEquals(setOf("autostart"), s.acknowledgedSteps)
+    }
 }
