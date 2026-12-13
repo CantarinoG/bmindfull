@@ -1,5 +1,6 @@
 package com.bmindfull.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.bmindfull.core.reflection.Reflection
@@ -19,6 +20,8 @@ data class RuleEntity(
     val conditionJson: String,
     val cooldownMillis: Long,
     val reflectionPrompt: String,
+    @ColumnInfo(defaultValue = "")
+    val verificationPrompt: String,
     val minReflectionLength: Int,
     /** Display order. */
     val position: Int,
@@ -46,6 +49,7 @@ fun Rule.toEntity(position: Int) = RuleEntity(
     conditionJson = condition.toJson(),
     cooldownMillis = cooldown.inWholeMilliseconds,
     reflectionPrompt = reflectionPrompt,
+    verificationPrompt = verificationPrompt,
     minReflectionLength = minReflectionLength,
     position = position,
 )
@@ -56,6 +60,7 @@ fun RuleEntity.toDomain() = Rule(
     condition = Condition.fromJson(conditionJson),
     cooldown = cooldownMillis.milliseconds,
     reflectionPrompt = reflectionPrompt,
+    verificationPrompt = verificationPrompt,
     minReflectionLength = minReflectionLength,
     enabled = enabled,
 )

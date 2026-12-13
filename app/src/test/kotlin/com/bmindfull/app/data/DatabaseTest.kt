@@ -48,6 +48,7 @@ class DatabaseTest {
         ),
         cooldown = 30.minutes,
         reflectionPrompt = "Why are you on your phone?",
+        verificationPrompt = "Be strict about specifics.",
         minReflectionLength = 40,
     )
 
