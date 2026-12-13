@@ -1,0 +1,66 @@
+package com.bmindfull.app.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import java.io.IOException
+
+data class AppSettings(
+    val geminiModel: String = DEFAULT_MODEL,
+    /** Instructions given to the AI that judges whether a reflection is legitimate. */
+    val verificationPrompt: String = DEFAULT_VERIFICATION_PROMPT,
+    /** Package names reachable from inside the block overlay. */
+    val allowedApps: Set<String> = emptySet(),
+    val hasApiKey: Boolean = false,
+) {
+    companion object {
+        const val DEFAULT_MODEL = "gemini-2.5-flash"
+        const val DEFAULT_VERIFICATION_PROMPT =
+            "You judge whether a short personal reflection is genuine. Accept thoughtful, " +
+                "specific, honest answers to the question asked. Reject filler, gibberish, " +
+                "copy-pasted or repeated text, and answers unrelated to the question."
+    }
+}
+
+class SettingsRepository(
+    private val store: DataStore<Preferences>,
+    private val cipher: SecretCipher,
+) {
+    val settings: Flow<AppSettings> = store.data
+        .catch { if (it is IOException) emit(emptyPreferences()) else throw it }
+        .map { p ->
+            AppSettings(
+                geminiModel = p[MODEL] ?: AppSettings.DEFAULT_MODEL,
+                verificationPrompt = p[PROMPT] ?: AppSettings.DEFAULT_VERIFICATION_PROMPT,
+                allowedApps = p[ALLOWED_APPS] ?: emptySet(),
+                hasApiKey = p[API_KEY] != null,
+            )
+        }
+
+    suspend fun setModel(model: String) = store.edit { it[MODEL] = model }
+
+    suspend fun setVerificationPrompt(prompt: String) = store.edit { it[PROMPT] = prompt }
+
+    suspend fun setAllowedApps(packages: Set<String>) = store.edit { it[ALLOWED_APPS] = packages }
+
+    /** Blank clears the key. */
+    suspend fun setApiKey(key: String) = store.edit {
+        if (key.isBlank()) it.remove(API_KEY) else it[API_KEY] = cipher.encrypt(key.trim())
+    }
+
+    suspend fun apiKey(): String? = store.data.first()[API_KEY]?.let(cipher::decrypt)
+
+    private companion object {
+        val MODEL = stringPreferencesKey("gemini_model")
+        val PROMPT = stringPreferencesKey("verification_prompt")
+        val ALLOWED_APPS = stringSetPreferencesKey("allowed_apps")
+        val API_KEY = stringPreferencesKey("gemini_api_key_enc")
+    }
+}
