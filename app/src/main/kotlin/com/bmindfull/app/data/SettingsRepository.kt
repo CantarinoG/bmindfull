@@ -25,9 +25,11 @@ data class AppSettings(
     val monitoringEnabled: Boolean = false,
     /** Manual setup steps the user confirmed (not detectable by the app, e.g. MIUI autostart). */
     val acknowledgedSteps: Set<String> = emptySet(),
+    /** Why the last verification could not produce a verdict; null when the last one worked. */
+    val lastJudgeError: String? = null,
 ) {
     companion object {
-        const val DEFAULT_MODEL = "gemini-2.5-flash"
+        const val DEFAULT_MODEL = "gemini-3.5-flash-lite"
         const val DEFAULT_VERIFICATION_PROMPT =
             "You judge whether a short personal reflection is genuine. Accept thoughtful, " +
                 "specific, honest answers to the question asked. Reject filler, gibberish, " +
@@ -49,6 +51,7 @@ class SettingsRepository(
                 hasApiKey = p[API_KEY] != null,
                 monitoringEnabled = p[MONITORING] ?: false,
                 acknowledgedSteps = p[ACKNOWLEDGED] ?: emptySet(),
+                lastJudgeError = p[JUDGE_ERROR],
             )
         }
 
@@ -57,6 +60,10 @@ class SettingsRepository(
     suspend fun setVerificationPrompt(prompt: String) = store.edit { it[PROMPT] = prompt }
 
     suspend fun setAllowedApps(packages: Set<String>) = store.edit { it[ALLOWED_APPS] = packages }
+
+    suspend fun setLastJudgeError(message: String?) = store.edit {
+        if (message == null) it.remove(JUDGE_ERROR) else it[JUDGE_ERROR] = message
+    }
 
     suspend fun setMonitoringEnabled(enabled: Boolean) = store.edit { it[MONITORING] = enabled }
 
@@ -83,6 +90,7 @@ class SettingsRepository(
         val MODEL = stringPreferencesKey("gemini_model")
         val PROMPT = stringPreferencesKey("verification_prompt")
         val ALLOWED_APPS = stringSetPreferencesKey("allowed_apps")
+        val JUDGE_ERROR = stringPreferencesKey("last_judge_error")
         val MONITORING = booleanPreferencesKey("monitoring_enabled")
         val ACKNOWLEDGED = stringSetPreferencesKey("acknowledged_steps")
         val API_KEY = stringPreferencesKey("gemini_api_key_enc")

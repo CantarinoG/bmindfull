@@ -13,7 +13,12 @@ import com.bmindfull.app.system.BlockCoordinator
 import com.bmindfull.app.overlay.OverlayBlockScreen
 import com.bmindfull.app.system.HttpUrlConnectionTransport
 import com.bmindfull.core.ai.GeminiClient
+import com.bmindfull.core.ai.GeminiException
 import com.bmindfull.core.ai.GeminiJudge
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import com.bmindfull.core.engine.RuleEngine
 import com.bmindfull.core.trigger.TriggerRegistry
 
@@ -34,8 +39,26 @@ class AppContainer(context: Context) {
     private val screen = OverlayBlockScreen(context, settings)
 
     val gemini = GeminiClient(HttpUrlConnectionTransport())
-    private val judge = GeminiJudge(gemini, settings::geminiConfig) { Log.w("Gemini", "No verdict: ${it.message}") }
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val judge = GeminiJudge(
+        gemini,
+        settings::geminiConfig,
+        onError = {
+            Log.w("Gemini", "No verdict: ${it.message}")
+            appScope.launch { settings.setLastJudgeError(describe(it)) }
+        },
+        onSuccess = { appScope.launch { settings.setLastJudgeError(null) } },
+    )
 
     val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge)
     val monitor = Monitor(rules, engine, coordinator)
+
+    private fun describe(e: Exception): String = when ((e as? GeminiException)?.kind) {
+        GeminiException.Kind.Auth -> "Google rejected the API key."
+        GeminiException.Kind.Network -> "No connection to Gemini."
+        GeminiException.Kind.RateLimited -> "Gemini rate limit or quota reached."
+        GeminiException.Kind.Server -> "Gemini had a server error."
+        GeminiException.Kind.BadRequest -> "Gemini refused the request (is the selected model still available?)."
+        else -> "Gemini sent an unreadable answer."
+    }
 }
