@@ -71,6 +71,26 @@ class BlockCoordinator(
     /** Re-shows blocks that were on screen when the process died. */
     override suspend fun restore() = lock.withLock { if (active == null) showNext() }
 
+    /**
+     * Judges reflections that were written while the judge was unavailable. Legitimate ones are
+     * settled; rejected ones block the phone again.
+     */
+    suspend fun recheckPending() = lock.withLock {
+        for (pending in reflections.pendingVerification()) {
+            val text = pending.text ?: continue
+            val rule = ruleFor(pending.ruleId)
+            val now = nowMillis()
+            when (val verdict = judge.judge(rule, text)) {
+                Verdict.Accepted ->
+                    reflections.update(pending.copy(status = ReflectionStatus.Accepted, verdictNote = null, updatedAtMillis = now))
+                is Verdict.Rejected ->
+                    reflections.update(pending.copy(status = ReflectionStatus.Rejected, verdictNote = verdict.note, updatedAtMillis = now))
+                Verdict.Unavailable -> return@withLock // Still can't judge; try again later.
+            }
+        }
+        if (active == null) showNext()
+    }
+
     /** Fires a fake rule so the block screen can be previewed. */
     suspend fun fireTest() = onFiring(
         Firing(
