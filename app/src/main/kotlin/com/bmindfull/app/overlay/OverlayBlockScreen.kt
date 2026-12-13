@@ -80,7 +80,6 @@ class OverlayBlockScreen(
             BackBlockingLayout(context),
         ) { owner ->
             ComposeView(context).apply {
-                bind(owner)
                 setContent {
                     MaterialTheme(colorScheme = darkColorScheme()) {
                         val ui by current.collectAsState()
@@ -116,7 +115,6 @@ class OverlayBlockScreen(
         detach(full); full = null
         pill = attach(pillParams(), FrameLayout(context)) { owner ->
             ComposeView(context).apply {
-                bind(owner)
                 setContent { MaterialTheme(colorScheme = darkColorScheme()) { ReturnPill(::returnToBlock) } }
             }
         }
@@ -145,6 +143,8 @@ class OverlayBlockScreen(
 
     private fun attach(params: WindowManager.LayoutParams, root: FrameLayout, content: (OverlayLifecycleOwner) -> View): Attached {
         val owner = OverlayLifecycleOwner().also { it.start() }
+        // Compose resolves the owners from the window root, so they must be set there.
+        root.bind(owner)
         root.addView(content(owner))
         windows.addView(root, params)
         return Attached(root, owner)
@@ -156,7 +156,7 @@ class OverlayBlockScreen(
         attached.owner.stop()
     }
 
-    private fun ComposeView.bind(owner: OverlayLifecycleOwner) {
+    private fun View.bind(owner: OverlayLifecycleOwner) {
         setViewTreeLifecycleOwner(owner)
         setViewTreeSavedStateRegistryOwner(owner)
         setViewTreeViewModelStoreOwner(owner)
@@ -170,6 +170,8 @@ class OverlayBlockScreen(
         PixelFormat.TRANSLUCENT,
     ).apply {
         softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        // Cover the status and navigation bar areas too, so nothing shows through.
+        setFitInsetsTypes(0)
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
     }
 
