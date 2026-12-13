@@ -29,7 +29,7 @@ class GeminiJudge(
     override suspend fun judge(rule: Rule, text: String): Verdict {
         val cfg = config() ?: return Verdict.Unavailable
         return try {
-            val raw = client.generateJson(cfg.apiKey, cfg.model, systemPrompt(cfg), userMessage(rule, text), GeminiClient.verdictSchema)
+            val raw = client.generateJson(cfg.apiKey, cfg.model, systemPrompt(rule, cfg), userMessage(rule, text), GeminiClient.verdictSchema)
             val answer = json.decodeFromString<Answer>(raw)
             onSuccess()
             if (answer.legit) Verdict.Accepted
@@ -41,7 +41,8 @@ class GeminiJudge(
         }
     }
 
-    private fun systemPrompt(cfg: GeminiConfig) = cfg.systemPrompt.trim() + "\n\n" + OUTPUT_RULES
+    private fun systemPrompt(rule: Rule, cfg: GeminiConfig) =
+        rule.verificationPrompt.ifBlank { cfg.systemPrompt }.trim() + "\n\n" + OUTPUT_RULES
 
     private fun userMessage(rule: Rule, text: String) = buildString {
         appendLine("Question the person was asked:")
