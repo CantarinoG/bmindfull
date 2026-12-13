@@ -58,7 +58,9 @@ class AppContainer(context: Context) {
             MotionTrigger { MotionSource.samples(context) },
         ),
     )
-    val engine = RuleEngine(triggerRegistry) { System.currentTimeMillis() }
+    val engine = RuleEngine(triggerRegistry, { rule, error ->
+        Log.w("RuleEngine", "Rule \"${rule.name}\" failed and was skipped: ${error.message}")
+    }) { System.currentTimeMillis() }
 
     private val audioFiles = LocalAudioFiles()
     private val screen = OverlayBlockScreen(context, settings, audioFiles)

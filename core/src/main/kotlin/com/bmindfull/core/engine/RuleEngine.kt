@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -34,6 +35,8 @@ data class Firing(val rule: Rule, val reasons: List<TriggerReason>, val atMillis
  */
 class RuleEngine(
     private val registry: TriggerRegistry,
+    /** Called when one rule fails (e.g. it references a trigger type that no longer exists). */
+    private val onRuleError: (Rule, Throwable) -> Unit = { _, _ -> },
     private val time: TimeSource,
 ) {
     private data class Gate(val pending: Boolean = false, val cooldownUntilMillis: Long = 0)
@@ -41,7 +44,7 @@ class RuleEngine(
     private val gates = MutableStateFlow<Map<String, Gate>>(emptyMap())
 
     fun firings(rules: List<Rule>): Flow<Firing> =
-        rules.filter { it.enabled }.map { firings(it) }.merge()
+        rules.filter { it.enabled }.map { rule -> firings(rule).catch { onRuleError(rule, it) } }.merge()
 
     /** Call when the user has satisfied the block for [rule]; starts its cooldown. */
     fun resolve(rule: Rule) {
