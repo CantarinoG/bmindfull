@@ -1,6 +1,12 @@
 package com.bmindfull.app.overlay
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
+import com.bmindfull.app.system.AudioFiles
+import com.bmindfull.app.system.UserReflection
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.KeyEvent
@@ -41,6 +47,7 @@ private class BackBlockingLayout(context: Context) : FrameLayout(context) {
 class OverlayBlockScreen(
     context: Context,
     private val settings: SettingsRepository,
+    private val audio: AudioFiles,
 ) : BlockScreen {
     private val context = context.applicationContext
     private val windows = this.context.getSystemService(WindowManager::class.java)
@@ -48,8 +55,9 @@ class OverlayBlockScreen(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val current = MutableStateFlow<BlockUi?>(null)
     private val apps = MutableStateFlow<List<AllowedApp>>(emptyList())
+    private val canRecord = MutableStateFlow(false)
 
-    override var onSubmit: suspend (String) -> Unit = {}
+    override var onSubmit: suspend (UserReflection) -> Unit = {}
 
     private class Attached(val view: View, val owner: OverlayLifecycleOwner)
 
@@ -75,6 +83,8 @@ class OverlayBlockScreen(
 
     private fun showFull() {
         scope.launch { apps.value = loadAllowedApps() }
+        canRecord.value = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
         full = attach(
             fullParams(),
             BackBlockingLayout(context),
@@ -84,12 +94,21 @@ class OverlayBlockScreen(
                     MaterialTheme(colorScheme = darkColorScheme()) {
                         val ui by current.collectAsState()
                         val allowed by apps.collectAsState()
+                        val recordable by canRecord.collectAsState()
                         ui?.let { value ->
                             BlockContent(
                                 ui = value,
                                 allowedApps = allowed,
+                                canRecord = recordable,
                                 onSubmit = { onSubmit(it) },
                                 onOpenApp = { enterPassThrough(it.packageName) },
+                                onRecord = {
+                                    context.startActivity(
+                                        Intent(context, RecordingActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                },
+                                onStopRecording = { RecordingBus.stopRequests.tryEmit(Unit) },
+                                onDiscardVoice = { audio.delete(it) },
                             )
                         }
                     }
@@ -118,7 +137,7 @@ class OverlayBlockScreen(
                 setContent { MaterialTheme(colorScheme = darkColorScheme()) { ReturnPill(::returnToBlock) } }
             }
         }
-        context.startActivity(launch.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
         watcher?.cancel()
         watcher = scope.launch {

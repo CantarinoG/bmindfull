@@ -56,7 +56,11 @@ private fun HistoryCard(r: Reflection) {
             }
             Text(format.format(Date(r.createdAtMillis)), style = MaterialTheme.typography.bodySmall)
             r.reasons.forEach { Text("• ${it.message}", style = MaterialTheme.typography.bodyMedium) }
-            r.text?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium) }
+            if (r.viaVoice) Text("🎤 Voice reflection", style = MaterialTheme.typography.labelMedium)
+            when {
+                r.text != null -> Text("“${r.text}”", style = MaterialTheme.typography.bodyMedium)
+                r.viaVoice -> Text("(recording not transcribed yet)", style = MaterialTheme.typography.bodySmall)
+            }
             r.verdictNote?.let { Text("AI: $it", style = MaterialTheme.typography.bodySmall) }
         }
     }

@@ -10,6 +10,7 @@ import com.bmindfull.app.data.RuleRepository
 import com.bmindfull.app.data.SettingsRepository
 import com.bmindfull.app.system.Monitor
 import com.bmindfull.app.system.BlockCoordinator
+import com.bmindfull.app.system.LocalAudioFiles
 import com.bmindfull.app.overlay.OverlayBlockScreen
 import com.bmindfull.app.system.HttpUrlConnectionTransport
 import com.bmindfull.core.ai.GeminiClient
@@ -36,7 +37,8 @@ class AppContainer(context: Context) {
     val triggerRegistry = TriggerRegistry(emptyList())
     val engine = RuleEngine(triggerRegistry) { System.currentTimeMillis() }
 
-    private val screen = OverlayBlockScreen(context, settings)
+    private val audioFiles = LocalAudioFiles()
+    private val screen = OverlayBlockScreen(context, settings, audioFiles)
 
     val gemini = GeminiClient(HttpUrlConnectionTransport())
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -50,7 +52,7 @@ class AppContainer(context: Context) {
         onSuccess = { appScope.launch { settings.setLastJudgeError(null) } },
     )
 
-    val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge)
+    val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge, audioFiles)
     val monitor = Monitor(rules, engine, coordinator)
 
     private fun describe(e: Exception): String = when ((e as? GeminiException)?.kind) {
