@@ -100,6 +100,21 @@ class RuleEngineTest {
     }
 
     @Test
+    fun aBrokenRuleDoesNotStopTheOthers() = runTest {
+        val broken = Rule("broken", "Broken", leaf("no-such-trigger"))
+        val good = Rule("good", "Good", leaf("battery"))
+        val errors = mutableListOf<String>()
+        val engine = RuleEngine(registry, { rule, _ -> errors += rule.id }) { currentTime }
+        val fired = mutableListOf<Firing>()
+        backgroundScope.launch { engine.firings(listOf(broken, good)).toList(fired) }
+        runCurrent()
+
+        battery.on(); runCurrent()
+        assertEquals(listOf("broken"), errors)
+        assertEquals(listOf("good"), fired.map { it.rule.id })
+    }
+
+    @Test
     fun disabledRulesNeverFire() = runTest {
         val rule = Rule("r", "r", leaf("battery"), enabled = false)
         val engine = RuleEngine(registry) { currentTime }
