@@ -18,6 +18,16 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.Brush
+import com.bmindfull.app.ui.theme.BMindfullTheme
+import com.bmindfull.app.ui.theme.Palette
+import com.bmindfull.app.ui.theme.Panel
+import com.bmindfull.app.ui.theme.Pill
+import com.bmindfull.app.ui.theme.SectionTitle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -84,49 +94,61 @@ fun BlockContent(
     val longEnough = length >= ui.minLength
     val canSubmit = (voice != null || longEnough) && !submitting && !recording
 
+    BMindfullTheme {
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF101418))
+            .background(Brush.verticalGradient(listOf(Color(0xFF0E1220), Palette.Background)))
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = 20.dp, vertical = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Pause and reflect", style = MaterialTheme.typography.headlineMedium, color = Color.White)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("PAUSE", style = MaterialTheme.typography.labelMedium, color = Palette.Accent)
+            Text("Take a moment to reflect", style = MaterialTheme.typography.headlineMedium, color = Palette.TextPrimary)
+        }
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(ui.ruleName, style = MaterialTheme.typography.labelLarge, color = Color(0xFF9AA7B4))
+        Panel(Modifier.fillMaxWidth(), accent = Palette.Warning) {
+            Text(ui.ruleName, style = MaterialTheme.typography.labelMedium, color = Palette.TextSecondary)
             ui.reasons.forEach {
-                Text("• ${it.message}", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                Text(it.message, style = MaterialTheme.typography.bodyLarge, color = Palette.TextPrimary)
             }
         }
 
-        Text(ui.prompt, style = MaterialTheme.typography.titleMedium, color = Color(0xFFBFD7FF))
+        Text(ui.prompt, style = MaterialTheme.typography.titleLarge, color = Palette.TextPrimary)
 
         OutlinedTextField(
             value = text,
             onValueChange = { text = it },
             modifier = Modifier.fillMaxWidth(),
             minLines = 5,
+            shape = MaterialTheme.shapes.large,
             enabled = !submitting && voice == null && !recording,
-            label = { Text("Your reflection") },
+            placeholder = { Text("Write your reflection…") },
         )
 
         val clip = voice
         when {
-            clip != null -> Text(
-                "Voice reflection recorded (${formatDuration(clip.durationMillis)}). It will be transcribed and checked" +
-                    if (ui.minLength > 0) "; at least ${ui.minLength} characters must be said." else ".",
-                style = MaterialTheme.typography.bodyMedium,
-                color = Color(0xFF8FD18F),
+            clip != null -> Pill(
+                "Voice recorded · ${formatDuration(clip.durationMillis)}" +
+                    if (ui.minLength > 0) " · at least ${ui.minLength} characters must be said" else "",
+                Palette.Success,
             )
-            else -> Text(
-                if (ui.minLength > 0) "$length / ${ui.minLength} characters minimum" else "$length characters",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (longEnough) Color(0xFF8FD18F) else Color(0xFF9AA7B4),
-            )
+            else -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (ui.minLength > 0) LinearProgressIndicator(
+                    progress = { (length / ui.minLength.toFloat()).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = if (longEnough) Palette.Success else Palette.Accent,
+                    trackColor = Palette.Outline,
+                )
+                Text(
+                    if (ui.minLength > 0) "$length / ${ui.minLength} characters" else "$length characters",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (longEnough) Palette.Success else Palette.TextSecondary,
+                )
+            }
         }
 
         if (canRecord) {
@@ -141,13 +163,17 @@ fun BlockContent(
                     onClick = if (recording) onStopRecording else { { recordError = null; onRecord() } },
                     enabled = !submitting,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (recording) "Stop recording (${formatDuration(elapsed)})" else "Or record it by voice") }
+                    colors = if (recording) ButtonDefaults.outlinedButtonColors(contentColor = Palette.Danger) else ButtonDefaults.outlinedButtonColors(),
+                ) { Text(if (recording) "● Stop recording (${formatDuration(elapsed)})" else "Or record it by voice") }
             }
-            recordError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Color(0xFFFF9C9C)) }
+            recordError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Danger) }
         }
 
         ui.rejectionNote?.let {
-            Text("Not accepted: $it", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFFF9C9C))
+            Panel(Modifier.fillMaxWidth(), accent = Palette.Danger) {
+                Text("Not accepted", style = MaterialTheme.typography.labelMedium, color = Palette.Danger)
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.TextPrimary)
+            }
         }
 
         Button(
@@ -159,29 +185,32 @@ fun BlockContent(
                 }
             },
             enabled = canSubmit,
-            modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (submitting) "Checking…" else "Submit") }
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+        ) { Text(if (submitting) "Checking…" else "Submit", style = MaterialTheme.typography.titleMedium) }
 
         if (allowedApps.isNotEmpty()) {
-            Text("Essential apps", style = MaterialTheme.typography.labelLarge, color = Color(0xFF9AA7B4))
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                allowedApps.forEach { app ->
-                    Column(
-                        Modifier.clickable { onOpenApp(app) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        app.icon?.let {
-                            Image(it.toBitmap(96, 96).asImageBitmap(), app.label, Modifier.size(48.dp))
+            SectionTitle("Essential apps")
+            Panel(Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                    allowedApps.forEach { app ->
+                        Column(
+                            Modifier.clickable { onOpenApp(app) },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            app.icon?.let {
+                                Image(it.toBitmap(96, 96).asImageBitmap(), app.label, Modifier.size(48.dp))
+                            }
+                            Text(app.label, style = MaterialTheme.typography.labelSmall, color = Palette.TextPrimary, maxLines = 1)
                         }
-                        Text(app.label, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1)
                     }
                 }
             }
         }
     }
+    }
 }
 
 @Composable
 fun ReturnPill(onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.padding(8.dp)) { Text("Back to reflection") }
+    BMindfullTheme { Button(onClick = onClick, modifier = Modifier.padding(8.dp)) { Text("Back to reflection") } }
 }
