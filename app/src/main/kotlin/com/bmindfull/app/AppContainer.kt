@@ -7,6 +7,10 @@ import com.bmindfull.app.data.AppDatabase
 import com.bmindfull.app.data.ReflectionRepository
 import com.bmindfull.app.data.RuleRepository
 import com.bmindfull.app.data.SettingsRepository
+import com.bmindfull.app.system.Monitor
+import com.bmindfull.app.system.RecordingFiringHandler
+import com.bmindfull.core.engine.RuleEngine
+import com.bmindfull.core.trigger.TriggerRegistry
 
 private val Context.settingsStore by preferencesDataStore(name = "settings")
 
@@ -17,4 +21,9 @@ class AppContainer(context: Context) {
     val rules = RuleRepository(database.ruleDao())
     val reflections = ReflectionRepository(database.reflectionDao())
     val settings = SettingsRepository(context.settingsStore, AndroidKeystoreCipher())
+
+    /** Trigger plugins are registered here as they are added. */
+    val triggerRegistry = TriggerRegistry(emptyList())
+    val engine = RuleEngine(triggerRegistry) { System.currentTimeMillis() }
+    val monitor = Monitor(rules, engine, RecordingFiringHandler(reflections))
 }
