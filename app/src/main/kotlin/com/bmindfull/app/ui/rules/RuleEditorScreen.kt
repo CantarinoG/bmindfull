@@ -22,7 +22,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bmindfull.app.BMindfullApp
+import com.bmindfull.app.system.Capabilities
+import com.bmindfull.app.triggers.LocationSource
+import com.bmindfull.core.trigger.Capability
 import com.bmindfull.core.rule.Condition
 import com.bmindfull.core.rule.Rule
 import com.bmindfull.core.trigger.ParamSpec
@@ -53,6 +60,9 @@ fun RuleEditorScreen(ruleId: String?, onDone: () -> Unit) {
     val container = (LocalContext.current.applicationContext as BMindfullApp).container
     val plugins = container.triggerRegistry.all.toList().sortedBy { it.displayName }
     val scope = rememberCoroutineScope()
+    var tick by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) { tick++; onPauseOrDispose { } }
+    val request = rememberCapabilityRequester { tick++ }
 
     var loaded by remember { mutableStateOf(ruleId == null) }
     var id by remember { mutableStateOf(ruleId ?: UUID.randomUUID().toString()) }
@@ -93,7 +103,9 @@ fun RuleEditorScreen(ruleId: String?, onDone: () -> Unit) {
         }
 
         Text("When", style = MaterialTheme.typography.titleMedium)
-        NodeEditor(root, plugins, isRoot = true) { updated -> if (updated != null) root = updated }
+        CompositionLocalProvider(LocalCapabilityTick provides tick, LocalCapabilityRequest provides request) {
+            NodeEditor(root, plugins, isRoot = true) { updated -> if (updated != null) root = updated }
+        }
 
         Text("When it fires", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(
@@ -148,6 +160,8 @@ fun RuleEditorScreen(ruleId: String?, onDone: () -> Unit) {
 }
 
 private const val TIME_DEFAULT = "time"
+
+private val LocalCapabilityRequest = compositionLocalOf<(Capability) -> Unit> { {} }
 
 /**
  * Edits one node of the AND/OR tree. [onChange] receives the new node, or null when the user
@@ -239,12 +253,59 @@ private fun LeafEditor(leaf: Condition.Leaf, plugins: List<TriggerPlugin>, remov
                 }
                 if (removable) TextButton(onClick = { onChange(null) }) { Text("Remove") }
             }
+            val context = LocalContext.current
+            val scope = rememberCoroutineScope()
+            val request = LocalCapabilityRequest.current
+            val tick = LocalCapabilityTick.current
+            val missing = remember(tick, plugin) {
+                plugin?.needs.orEmpty().filter { !Capabilities.isGranted(context, it) }
+                    // Background location can only be requested once location itself is granted.
+                    .filter { it != Capability.BackgroundLocation || Capabilities.isGranted(context, Capability.Location) }
+            }
+            missing.forEach { capability ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Needs: ${Capabilities.label(capability)}", Modifier.weight(1f), color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = { request(capability) }) { Text("Grant") }
+                }
+            }
+            if (plugin != null && plugin.paramSpecs.any { it.kind == ParamSpec.Kind.Latitude } &&
+                plugin.paramSpecs.any { it.kind == ParamSpec.Kind.Longitude }
+            ) {
+                val latKey = plugin.paramSpecs.first { it.kind == ParamSpec.Kind.Latitude }.key
+                val lonKey = plugin.paramSpecs.first { it.kind == ParamSpec.Kind.Longitude }.key
+                UseCurrentLocation { lat, lon ->
+                    onChange(leaf.copy(trigger = leaf.trigger.copy(params = leaf.trigger.params + (latKey to lat) + (lonKey to lon))))
+                }
+            }
             plugin?.paramSpecs?.forEach { spec ->
                 ParamField(spec, leaf.trigger.params[spec.key] ?: spec.default) { value ->
                     onChange(leaf.copy(trigger = leaf.trigger.copy(params = leaf.trigger.params + (spec.key to value))))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun UseCurrentLocation(onFound: (String, String) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val request = LocalCapabilityRequest.current
+    var status by remember { mutableStateOf<String?>(null) }
+    Column {
+        OutlinedButton(onClick = {
+            if (!Capabilities.isGranted(context, Capability.Location)) { request(Capability.Location); return@OutlinedButton }
+            status = "Locating…"
+            scope.launch {
+                val fix = LocationSource.current(context)
+                if (fix == null) status = "Could not get a location. Is location turned on?"
+                else {
+                    onFound(String.format(java.util.Locale.US, "%.6f", fix.latitude), String.format(java.util.Locale.US, "%.6f", fix.longitude))
+                    status = "Set to your current location."
+                }
+            }
+        }) { Text("Use my current location") }
+        status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
 }
 
