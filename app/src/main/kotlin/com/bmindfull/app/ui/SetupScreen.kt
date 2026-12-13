@@ -148,6 +148,14 @@ private fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: ()
             open(ForegroundAppDetector.settingsIntent()),
         ),
         SetupStep(
+            "guard", "Block guard (accessibility)",
+            "Closes the notification shade while a block is showing, so it cannot be used to get around it. " +
+                "Turn on \"bmindfull\" under Downloaded apps. If it is greyed out, open the app's info page, " +
+                "tap the ⋮ menu and choose \"Allow restricted settings\" first.",
+            SystemSettings.isBlockGuardEnabled(context), false, "Open settings",
+            open(SystemSettings.accessibilityIntent()),
+        ),
+        SetupStep(
             "battery", "Unrestricted battery",
             "Stops Android from killing the monitor in the background.",
             SystemSettings.isIgnoringBatteryOptimizations(context), false, "Allow",
