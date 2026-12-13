@@ -40,7 +40,9 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.bmindfull.app.BMindfullApp
 import com.bmindfull.app.system.Capabilities
 import com.bmindfull.app.triggers.LocationSource
+import com.bmindfull.app.ui.AppPickerDialog
 import com.bmindfull.core.trigger.Capability
+import com.bmindfull.core.trigger.Params
 import com.bmindfull.core.rule.Condition
 import com.bmindfull.core.rule.Rule
 import com.bmindfull.core.trigger.ParamSpec
@@ -324,9 +326,26 @@ private fun ParamField(spec: ParamSpec, value: String, onValue: (String) -> Unit
             value, { onValue(it.filter { c -> c.isDigit() || c == '.' || c == '-' || c == ',' }) }, Modifier.fillMaxWidth(),
             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), label = { Text(spec.label) },
         )
-        ParamSpec.Kind.Text, ParamSpec.Kind.Apps -> OutlinedTextField(
+        ParamSpec.Kind.Text -> OutlinedTextField(
             value, onValue, Modifier.fillMaxWidth(), label = { Text(spec.label) },
             supportingText = spec.hint?.let { { Text(it) } },
         )
+        ParamSpec.Kind.Apps -> {
+            var picking by remember { mutableStateOf(false) }
+            val packages = Params(mapOf("v" to value)).set("v")
+            Column {
+                Text(spec.label, style = MaterialTheme.typography.labelLarge)
+                spec.hint?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                OutlinedButton(onClick = { picking = true }) {
+                    Text(if (packages.isEmpty()) "Choose apps" else "${packages.size} app(s) chosen")
+                }
+            }
+            if (picking) {
+                AppPickerDialog(spec.label, packages, onDismiss = { picking = false }) {
+                    picking = false
+                    onValue(it.sorted().joinToString(","))
+                }
+            }
+        }
     }
 }

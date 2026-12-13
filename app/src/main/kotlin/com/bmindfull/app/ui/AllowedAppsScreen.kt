@@ -1,7 +1,5 @@
 package com.bmindfull.app.ui
 
-import android.content.Intent
-import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,11 +31,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bmindfull.app.BMindfullApp
 import com.bmindfull.app.data.AppSettings
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-private data class InstalledApp(val packageName: String, val label: String, val icon: Drawable)
 
 /** Pick the apps that stay reachable from inside the block. */
 @Composable
@@ -49,16 +43,7 @@ fun AllowedAppsScreen() {
 
     var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
     LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
-            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            pm.queryIntentActivities(launcher, 0)
-                .map { it.activityInfo.packageName to it }
-                .distinctBy { it.first }
-                .filter { it.first != context.packageName }
-                .map { (pkg, info) -> InstalledApp(pkg, info.loadLabel(pm).toString(), info.loadIcon(pm)) }
-                .sortedBy { it.label.lowercase() }
-        }
+        apps = loadLaunchableApps(context)
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
