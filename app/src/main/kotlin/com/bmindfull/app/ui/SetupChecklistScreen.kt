@@ -20,7 +20,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
+import com.bmindfull.app.ui.theme.Palette
+import com.bmindfull.app.ui.theme.Pill
+import com.bmindfull.app.ui.theme.Panel
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -44,7 +47,7 @@ import com.bmindfull.app.system.MonitorController
 import com.bmindfull.app.system.SystemSettings
 import kotlinx.coroutines.launch
 
-private data class SetupStep(
+internal data class SetupStep(
     val id: String,
     val title: String,
     val description: String,
@@ -55,9 +58,8 @@ private data class SetupStep(
     val action: (() -> Unit)?,
 )
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenHistory: () -> Unit, onOpenRules: () -> Unit) {
+fun SetupChecklistScreen() {
     val context = LocalContext.current
     val container = (context.applicationContext as BMindfullApp).container
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -74,55 +76,34 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenH
     val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh++ }
 
     @Suppress("UNUSED_EXPRESSION") refresh
-    val steps = buildSteps(context, settings, onOpenGemini, requestMicrophone = {
+    val steps = buildSteps(context, settings, {}, requestMicrophone = {
         micLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
     }, requestNotifications = {
         if (Build.VERSION.SDK_INT >= 33) notificationLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-    })
+    }, openGemini = null)
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("bmindfull", style = MaterialTheme.typography.headlineMedium)
-
-        Card(Modifier.fillMaxWidth()) {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Monitoring", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (settings.monitoringEnabled) "Running in the background" else "Off",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-                Switch(
-                    checked = settings.monitoringEnabled,
-                    onCheckedChange = { scope.launch { MonitorController.setEnabled(context, it) } },
-                )
-            }
-        }
-
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onOpenRules) { Text("Rules") }
-            OutlinedButton(onClick = onOpenAllowedApps) { Text("Essential apps (${settings.allowedApps.size})") }
-            OutlinedButton(onClick = onOpenGemini) { Text("Gemini") }
-            OutlinedButton(onClick = onOpenHistory) { Text("History") }
-            OutlinedButton(onClick = { scope.launch { container.coordinator.fireTest() } }) { Text("Test block screen") }
-        }
-
-        Text("Setup", style = MaterialTheme.typography.titleMedium)
-        steps.forEach { step -> StepCard(step) { done -> scope.launch { container.settings.setStepAcknowledged(step.id, done) } } }
+        val done = steps.count { it.done }
+        Text(
+            "$done of ${steps.size} done. Everything here makes blocks harder to get around, or lets triggers work in the background.",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        LinearProgressIndicator(progress = { done / steps.size.toFloat() }, Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outline)
+        steps.forEach { step -> StepCard(step) { d -> scope.launch { container.settings.setStepAcknowledged(step.id, d) } } }
         Spacer(Modifier.padding(8.dp))
     }
 }
 
-private fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: () -> Unit, requestMicrophone: () -> Unit, requestNotifications: () -> Unit): List<SetupStep> {
+internal fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: () -> Unit, requestMicrophone: () -> Unit, requestNotifications: () -> Unit, openGemini: (() -> Unit)? = onOpenGemini): List<SetupStep> {
     fun open(intent: Intent) = { context.startActivity(intent) }
     val steps = mutableListOf(
         SetupStep(
             "gemini", "Gemini API key",
             "Needed to judge your reflections. Without it, reflections are saved unverified and never block you.",
-            settings.hasApiKey, false, "Set up", onOpenGemini,
+            settings.hasApiKey, false, openGemini?.let { "Set up" }, openGemini,
         ),
         SetupStep(
             "notifications", "Notifications",
@@ -190,22 +171,20 @@ private fun buildSteps(context: Context, settings: AppSettings, onOpenGemini: ()
 
 @Composable
 private fun StepCard(step: SetupStep, onAcknowledge: (Boolean) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(step.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                Text(if (step.done) "✓ Done" else "To do", style = MaterialTheme.typography.labelLarge)
+    Panel(Modifier.fillMaxWidth(), accent = if (step.done) Palette.Success else null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(step.title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (step.done) Pill("Done", Palette.Success) else Pill("To do", Palette.Warning)
+        }
+        Text(step.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (step.action != null && step.actionLabel != null) {
+                if (step.done) OutlinedButton(onClick = step.action) { Text(step.actionLabel) }
+                else Button(onClick = step.action) { Text(step.actionLabel) }
             }
-            Text(step.description, style = MaterialTheme.typography.bodyMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (step.action != null && step.actionLabel != null) {
-                    if (step.done) OutlinedButton(onClick = step.action) { Text(step.actionLabel) }
-                    else Button(onClick = step.action) { Text(step.actionLabel) }
-                }
-                if (step.manual) {
-                    OutlinedButton(onClick = { onAcknowledge(!step.done) }) {
-                        Text(if (step.done) "Mark as not done" else "I did this")
-                    }
+            if (step.manual) {
+                OutlinedButton(onClick = { onAcknowledge(!step.done) }) {
+                    Text(if (step.done) "Mark as not done" else "I did this")
                 }
             }
         }

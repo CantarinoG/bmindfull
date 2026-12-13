@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bmindfull.app.BMindfullApp
+import com.bmindfull.app.ui.theme.SectionTitle
 import com.bmindfull.app.data.AppSettings
 import com.bmindfull.core.ai.GeminiException
 import com.bmindfull.core.ai.GeminiModel
@@ -82,12 +83,10 @@ fun GeminiSettingsScreen() {
     }
 
     Column(
-        Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Text("Gemini", style = MaterialTheme.typography.headlineSmall)
-
-        Text("API key", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("API key")
         OutlinedTextField(
             value = keyInput,
             onValueChange = { keyInput = it },
@@ -109,7 +108,7 @@ fun GeminiSettingsScreen() {
             }
         }
 
-        Text("Model", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Model")
         Text("Selected: ${settings.geminiModel}", style = MaterialTheme.typography.bodyMedium)
         OutlinedButton(enabled = settings.hasApiKey && !loading, onClick = ::loadModels) {
             Text(if (loading) "Loading…" else "Load available models")
@@ -132,7 +131,7 @@ fun GeminiSettingsScreen() {
             Text("Last verification failed: $it Reflections are let through until this is fixed.", color = MaterialTheme.colorScheme.error)
         }
 
-        Text("Default verification prompt", style = MaterialTheme.typography.titleMedium)
+        SectionTitle("Default verification prompt")
         Text(
             "Instructions for the AI that decides whether a reflection is genuine. Used by every rule that does not set its own verification prompt.",
             style = MaterialTheme.typography.bodySmall,
