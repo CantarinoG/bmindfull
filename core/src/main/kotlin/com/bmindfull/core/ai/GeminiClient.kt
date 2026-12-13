@@ -10,8 +10,17 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.io.IOException
+import java.util.Base64
 
 data class GeminiModel(val id: String, val displayName: String)
+
+/** One piece of the user message sent to the model. */
+sealed interface GeminiPart {
+    data class Text(val text: String) : GeminiPart
+
+    /** Binary data such as an audio clip, sent inline (so keep it small). */
+    class Inline(val mimeType: String, val data: ByteArray) : GeminiPart
+}
 
 /** Keeps [current] if the account still offers it; otherwise picks a cheap, fast model. */
 fun pickModel(available: List<GeminiModel>, current: String): String? {
@@ -60,12 +69,15 @@ class GeminiClient(
         return result.sortedBy { it.id }
     }
 
+    suspend fun generateJson(apiKey: String, model: String, system: String, user: String, schema: JsonObject): String =
+        generateJson(apiKey, model, system, listOf(GeminiPart.Text(user)), schema)
+
     /** Asks the model for a JSON object matching [schema] and returns the raw JSON text. */
-    suspend fun generateJson(apiKey: String, model: String, system: String, user: String, schema: JsonObject): String {
+    suspend fun generateJson(apiKey: String, model: String, system: String, user: List<GeminiPart>, schema: JsonObject): String {
         val body = buildJsonObject {
             putJsonObject("systemInstruction") { putJsonArray("parts") { add(textPart(system)) } }
             putJsonArray("contents") {
-                add(buildJsonObject { put("role", "user"); putJsonArray("parts") { add(textPart(user)) } })
+                add(buildJsonObject { put("role", "user"); putJsonArray("parts") { user.forEach { add(part(it)) } } })
             }
             putJsonObject("generationConfig") {
                 put("responseMimeType", "application/json")
@@ -92,6 +104,16 @@ class GeminiClient(
     private data class Part(val text: String? = null)
 
     private fun textPart(text: String) = buildJsonObject { put("text", text) }
+
+    private fun part(part: GeminiPart): JsonObject = when (part) {
+        is GeminiPart.Text -> textPart(part.text)
+        is GeminiPart.Inline -> buildJsonObject {
+            putJsonObject("inline_data") {
+                put("mime_type", part.mimeType)
+                put("data", Base64.getEncoder().encodeToString(part.data))
+            }
+        }
+    }
 
     private fun headers(apiKey: String) = mapOf("x-goog-api-key" to apiKey, "Content-Type" to "application/json")
 
@@ -125,6 +147,7 @@ class GeminiClient(
             putJsonObject("properties") {
                 putJsonObject("legit") { put("type", "BOOLEAN") }
                 putJsonObject("feedback") { put("type", "STRING") }
+                putJsonObject("transcript") { put("type", "STRING") }
             }
             put("required", buildJsonArray { add(JsonPrimitive("legit")); add(JsonPrimitive("feedback")) })
         }
