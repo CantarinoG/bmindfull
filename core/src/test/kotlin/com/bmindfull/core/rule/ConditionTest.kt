@@ -51,3 +51,21 @@ class ConditionTest {
         assertFailsWith<IllegalArgumentException> { Condition.Or(emptyList()) }
     }
 }
+
+class ConditionJsonTest {
+    @Test
+    fun roundTripsNestedTree() {
+        val tree = Condition.And(
+            listOf(
+                Condition.Leaf("a", TriggerSpec("battery", mapOf("below" to "15"))),
+                Condition.Or(
+                    listOf(
+                        Condition.Leaf("b", TriggerSpec("net")),
+                        Condition.Leaf("c", TriggerSpec("time", mapOf("everyMinutes" to "30"))),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(tree, Condition.fromJson(tree.toJson()))
+    }
+}

@@ -1,6 +1,7 @@
 package com.bmindfull.core.trigger
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 
 /** Whether a single trigger currently holds, and if so, a human-readable reason. */
 sealed interface TriggerState {
@@ -9,6 +10,7 @@ sealed interface TriggerState {
 }
 
 /** Persisted configuration of one trigger instance: which plugin, and its parameters. */
+@Serializable
 data class TriggerSpec(
     val typeId: String,
     val params: Map<String, String> = emptyMap(),

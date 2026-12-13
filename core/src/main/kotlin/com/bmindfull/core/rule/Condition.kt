@@ -2,8 +2,12 @@ package com.bmindfull.core.rule
 
 import com.bmindfull.core.trigger.TriggerSpec
 import com.bmindfull.core.trigger.TriggerState
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** Why a rule fired: the specific trigger that held, so the overlay can show it. */
+@Serializable
 data class TriggerReason(val leafId: String, val typeId: String, val message: String)
 
 sealed interface Evaluation {
@@ -12,14 +16,21 @@ sealed interface Evaluation {
 }
 
 /** AND/OR tree over triggers. */
+@Serializable
 sealed interface Condition {
     /** A single trigger. [id] must be unique within a rule. */
+    @Serializable
+    @SerialName("leaf")
     data class Leaf(val id: String, val trigger: TriggerSpec) : Condition
 
+    @Serializable
+    @SerialName("and")
     data class And(val children: List<Condition>) : Condition {
         init { require(children.isNotEmpty()) { "And needs at least one child" } }
     }
 
+    @Serializable
+    @SerialName("or")
     data class Or(val children: List<Condition>) : Condition {
         init { require(children.isNotEmpty()) { "Or needs at least one child" } }
     }
@@ -49,5 +60,13 @@ sealed interface Condition {
             val active = children.map { it.evaluate(states) }.filterIsInstance<Evaluation.Active>()
             if (active.isEmpty()) Evaluation.Inactive else Evaluation.Active(active.flatMap { it.reasons })
         }
+    }
+
+    fun toJson(): String = codec.encodeToString(serializer(), this)
+
+    companion object {
+        private val codec = Json { ignoreUnknownKeys = true }
+
+        fun fromJson(text: String): Condition = codec.decodeFromString(serializer(), text)
     }
 }
