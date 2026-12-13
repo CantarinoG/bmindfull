@@ -1,6 +1,7 @@
 package com.bmindfull.app
 
 import android.content.Context
+import android.util.Log
 import androidx.datastore.preferences.preferencesDataStore
 import com.bmindfull.app.data.AndroidKeystoreCipher
 import com.bmindfull.app.data.AppDatabase
@@ -10,8 +11,9 @@ import com.bmindfull.app.data.SettingsRepository
 import com.bmindfull.app.system.Monitor
 import com.bmindfull.app.system.BlockCoordinator
 import com.bmindfull.app.overlay.OverlayBlockScreen
-import com.bmindfull.core.reflection.ReflectionJudge
-import com.bmindfull.core.reflection.Verdict
+import com.bmindfull.app.system.HttpUrlConnectionTransport
+import com.bmindfull.core.ai.GeminiClient
+import com.bmindfull.core.ai.GeminiJudge
 import com.bmindfull.core.engine.RuleEngine
 import com.bmindfull.core.trigger.TriggerRegistry
 
@@ -31,8 +33,8 @@ class AppContainer(context: Context) {
 
     private val screen = OverlayBlockScreen(context, settings)
 
-    // Placeholder until the Gemini judge (step 6): accepts anything that meets the minimum length.
-    private val judge = ReflectionJudge { _, _ -> Verdict.Accepted }
+    val gemini = GeminiClient(HttpUrlConnectionTransport())
+    private val judge = GeminiJudge(gemini, settings::geminiConfig) { Log.w("Gemini", "No verdict: ${it.message}") }
 
     val coordinator = BlockCoordinator(rules, reflections, engine, screen, judge)
     val monitor = Monitor(rules, engine, coordinator)
