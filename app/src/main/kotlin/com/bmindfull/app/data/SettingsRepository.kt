@@ -2,6 +2,7 @@ package com.bmindfull.app.data
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -19,6 +20,10 @@ data class AppSettings(
     /** Package names reachable from inside the block overlay. */
     val allowedApps: Set<String> = emptySet(),
     val hasApiKey: Boolean = false,
+    /** Master switch: whether the background monitor should be running. */
+    val monitoringEnabled: Boolean = false,
+    /** Manual setup steps the user confirmed (not detectable by the app, e.g. MIUI autostart). */
+    val acknowledgedSteps: Set<String> = emptySet(),
 ) {
     companion object {
         const val DEFAULT_MODEL = "gemini-2.5-flash"
@@ -41,6 +46,8 @@ class SettingsRepository(
                 verificationPrompt = p[PROMPT] ?: AppSettings.DEFAULT_VERIFICATION_PROMPT,
                 allowedApps = p[ALLOWED_APPS] ?: emptySet(),
                 hasApiKey = p[API_KEY] != null,
+                monitoringEnabled = p[MONITORING] ?: false,
+                acknowledgedSteps = p[ACKNOWLEDGED] ?: emptySet(),
             )
         }
 
@@ -49,6 +56,13 @@ class SettingsRepository(
     suspend fun setVerificationPrompt(prompt: String) = store.edit { it[PROMPT] = prompt }
 
     suspend fun setAllowedApps(packages: Set<String>) = store.edit { it[ALLOWED_APPS] = packages }
+
+    suspend fun setMonitoringEnabled(enabled: Boolean) = store.edit { it[MONITORING] = enabled }
+
+    suspend fun setStepAcknowledged(step: String, done: Boolean) = store.edit {
+        val current = it[ACKNOWLEDGED] ?: emptySet()
+        it[ACKNOWLEDGED] = if (done) current + step else current - step
+    }
 
     /** Blank clears the key. */
     suspend fun setApiKey(key: String) = store.edit {
@@ -61,6 +75,8 @@ class SettingsRepository(
         val MODEL = stringPreferencesKey("gemini_model")
         val PROMPT = stringPreferencesKey("verification_prompt")
         val ALLOWED_APPS = stringSetPreferencesKey("allowed_apps")
+        val MONITORING = booleanPreferencesKey("monitoring_enabled")
+        val ACKNOWLEDGED = stringSetPreferencesKey("acknowledged_steps")
         val API_KEY = stringPreferencesKey("gemini_api_key_enc")
     }
 }
