@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.bmindfull.app.ui.AllowedAppsScreen
+import com.bmindfull.app.ui.GeminiSettingsScreen
 import com.bmindfull.app.ui.SetupScreen
 
 class MainActivity : ComponentActivity() {
@@ -18,10 +19,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                var showApps by rememberSaveable { mutableStateOf(false) }
-                BackHandler(enabled = showApps) { showApps = false }
+                var screen by rememberSaveable { mutableStateOf("setup") }
+                BackHandler(enabled = screen != "setup") { screen = "setup" }
                 Surface {
-                    if (showApps) AllowedAppsScreen() else SetupScreen(onOpenAllowedApps = { showApps = true })
+                    when (screen) {
+                        "apps" -> AllowedAppsScreen()
+                        "gemini" -> GeminiSettingsScreen()
+                        else -> SetupScreen(onOpenAllowedApps = { screen = "apps" }, onOpenGemini = { screen = "gemini" })
+                    }
                 }
             }
         }
