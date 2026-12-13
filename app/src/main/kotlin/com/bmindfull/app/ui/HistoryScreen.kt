@@ -54,6 +54,7 @@ private fun HistoryCard(r: Reflection) {
         ReflectionStatus.Rejected -> "Rejected" to Palette.Danger
         ReflectionStatus.PendingVerification -> "Awaiting check" to Palette.Warning
         ReflectionStatus.Blocked -> "Blocked" to Palette.TextSecondary
+        ReflectionStatus.Dismissed -> "Test: closed" to Palette.Accent
     }
     Panel(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -73,6 +74,7 @@ private fun HistoryCard(r: Reflection) {
 
 internal fun statusLabel(status: ReflectionStatus) = when (status) {
     ReflectionStatus.Blocked -> "Blocked"
+    ReflectionStatus.Dismissed -> "Closed (test mode)"
     ReflectionStatus.PendingVerification -> "Awaiting check"
     ReflectionStatus.Accepted -> "✓ Accepted"
     ReflectionStatus.Rejected -> "✗ Rejected"

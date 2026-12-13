@@ -48,6 +48,7 @@ class BlockCoordinatorTest {
     private lateinit var reflections: ReflectionRepository
     private lateinit var rules: RuleRepository
     private val screen = FakeScreen()
+    private var testMode = false
     private var verdict: Verdict = Verdict.Accepted()
     private val audio = FakeAudio()
     private var lastSubmission: Submission? = null
@@ -71,6 +72,7 @@ class BlockCoordinatorTest {
             rules, reflections, RuleEngine(TriggerRegistry(emptyList())) { 0 }, screen,
             ReflectionJudge { _, submission -> judged++; lastSubmission = submission; verdict },
             audio,
+            { testMode },
         ) { 5_000 }
     }
 
@@ -272,6 +274,16 @@ class BlockCoordinatorTest {
         coordinator.exitPreview()
         assertNull(screen.shown)
         assertEquals(0, reflections.observeAllOnce().size)
+    }
+
+    @Test
+    fun inTestModeARealBlockCanBeClosedAndIsLoggedAsDismissed() = runBlocking {
+        testMode = true
+        coordinator.onFiring(firing(ruleA))
+        assertEquals(true, screen.shown?.testMode)
+        coordinator.exitPreview()
+        assertNull(screen.shown)
+        assertEquals(listOf(ReflectionStatus.Dismissed), reflections.observeAllOnce().map { it.status })
     }
 
     @Test

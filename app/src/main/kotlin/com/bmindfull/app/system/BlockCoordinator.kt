@@ -37,6 +37,8 @@ data class BlockUi(
     val version: Long = 0,
     /** A preview started from the app: it can be closed without reflecting. */
     val preview: Boolean = false,
+    /** The block is real (a rule fired) but test mode lets it be closed. */
+    val testMode: Boolean = false,
 )
 
 /** The thing that actually covers the screen. */
@@ -60,6 +62,8 @@ class BlockCoordinator(
     private val screen: BlockScreen,
     private val judge: ReflectionJudge,
     private val audio: AudioFiles,
+    /** Whether test mode is on: every block can then be closed without reflecting. */
+    private val isTestMode: suspend () -> Boolean = { false },
     private val nowMillis: () -> Long = System::currentTimeMillis,
 ) : FiringHandler {
     private val lock = Mutex()
@@ -123,12 +127,22 @@ class BlockCoordinator(
         ),
     )
 
-    /** Closes a preview block and leaves no trace of it in the history. */
+    /**
+     * Closes a block without reflecting. Allowed for the app's own preview and, in test mode, for
+     * real rules: those are kept in the history as "Dismissed" so you can see they fired, and the
+     * rule is resolved so its cooldown works as usual.
+     */
     suspend fun exitPreview() = lock.withLock {
         val current = active ?: return@withLock
-        if (current.ruleId != TEST_RULE.id) return@withLock
+        val isPreview = current.ruleId == TEST_RULE.id
+        if (!isPreview && !isTestMode()) return@withLock
         current.audioPath?.let(audio::delete)
-        reflections.delete(current.id)
+        if (isPreview) {
+            reflections.delete(current.id)
+        } else {
+            reflections.update(current.copy(status = ReflectionStatus.Dismissed, audioPath = null, updatedAtMillis = nowMillis()))
+            engine.resolve(ruleFor(current.ruleId))
+        }
         active = null
         screen.hide()
         showNext()
@@ -153,7 +167,7 @@ class BlockCoordinator(
         reflections.update(updated)
         if (updated.status == ReflectionStatus.Rejected) {
             active = updated
-            screen.show(updated.toUi(rule))
+            screen.show(updated.toUi(rule, testMode = isTestMode()))
         } else {
             finish(rule)
         }
@@ -204,13 +218,13 @@ class BlockCoordinator(
     private suspend fun showNext() {
         val next = reflections.blocking().firstOrNull() ?: return
         active = next
-        screen.show(next.toUi(ruleFor(next.ruleId)))
+        screen.show(next.toUi(ruleFor(next.ruleId), testMode = isTestMode()))
     }
 
     private suspend fun ruleFor(id: String): Rule =
         if (id == TEST_RULE.id) TEST_RULE else rules.get(id) ?: Rule(id, id, Condition.Leaf("missing", TriggerSpec("missing")))
 
-    private fun Reflection.toUi(rule: Rule) = BlockUi(
+    private fun Reflection.toUi(rule: Rule, testMode: Boolean) = BlockUi(
         reflectionId = id,
         ruleName = ruleName,
         reasons = reasons,
@@ -218,7 +232,8 @@ class BlockCoordinator(
         minLength = rule.minReflectionLength,
         rejectionNote = if (status == ReflectionStatus.Rejected) verdictNote else null,
         version = updatedAtMillis,
-        preview = ruleId == TEST_RULE.id,
+        preview = ruleId == TEST_RULE.id || testMode,
+        testMode = testMode && ruleId != TEST_RULE.id,
     )
 
     companion object {

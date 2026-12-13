@@ -23,6 +23,8 @@ data class AppSettings(
     val hasApiKey: Boolean = false,
     /** Master switch: whether the background monitor should be running. */
     val monitoringEnabled: Boolean = false,
+    /** Blocks can be closed without reflecting, to check that rules fire when they should. */
+    val testMode: Boolean = false,
     /** Manual setup steps the user confirmed (not detectable by the app, e.g. MIUI autostart). */
     val acknowledgedSteps: Set<String> = emptySet(),
     /** Why the last verification could not produce a verdict; null when the last one worked. */
@@ -50,6 +52,7 @@ class SettingsRepository(
                 allowedApps = p[ALLOWED_APPS] ?: emptySet(),
                 hasApiKey = p[API_KEY] != null,
                 monitoringEnabled = p[MONITORING] ?: false,
+                testMode = p[TEST_MODE] ?: false,
                 acknowledgedSteps = p[ACKNOWLEDGED] ?: emptySet(),
                 lastJudgeError = p[JUDGE_ERROR],
             )
@@ -64,6 +67,8 @@ class SettingsRepository(
     suspend fun setLastJudgeError(message: String?) = store.edit {
         if (message == null) it.remove(JUDGE_ERROR) else it[JUDGE_ERROR] = message
     }
+
+    suspend fun setTestMode(enabled: Boolean) = store.edit { it[TEST_MODE] = enabled }
 
     suspend fun setMonitoringEnabled(enabled: Boolean) = store.edit { it[MONITORING] = enabled }
 
@@ -92,6 +97,7 @@ class SettingsRepository(
         val ALLOWED_APPS = stringSetPreferencesKey("allowed_apps")
         val JUDGE_ERROR = stringPreferencesKey("last_judge_error")
         val MONITORING = booleanPreferencesKey("monitoring_enabled")
+        val TEST_MODE = booleanPreferencesKey("test_mode")
         val ACKNOWLEDGED = stringSetPreferencesKey("acknowledged_steps")
         val API_KEY = stringPreferencesKey("gemini_api_key_enc")
     }
