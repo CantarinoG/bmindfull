@@ -35,12 +35,16 @@ data class BlockUi(
     val rejectionNote: String? = null,
     /** Changes after every judged attempt, so the screen can reset per-attempt state. */
     val version: Long = 0,
+    /** A preview started from the app: it can be closed without reflecting. */
+    val preview: Boolean = false,
 )
 
 /** The thing that actually covers the screen. */
 interface BlockScreen {
     /** Called with what the user submitted; the screen keeps the submit button busy until it returns. */
     var onSubmit: suspend (UserReflection) -> Unit
+    /** Called when the user closes a preview block. */
+    var onExitPreview: suspend () -> Unit
     fun show(ui: BlockUi)
     fun hide()
 }
@@ -63,6 +67,7 @@ class BlockCoordinator(
 
     init {
         screen.onSubmit = ::submit
+        screen.onExitPreview = ::exitPreview
     }
 
     override suspend fun onFiring(firing: Firing) = lock.withLock {
@@ -117,6 +122,17 @@ class BlockCoordinator(
             nowMillis(),
         ),
     )
+
+    /** Closes a preview block and leaves no trace of it in the history. */
+    suspend fun exitPreview() = lock.withLock {
+        val current = active ?: return@withLock
+        if (current.ruleId != TEST_RULE.id) return@withLock
+        current.audioPath?.let(audio::delete)
+        reflections.delete(current.id)
+        active = null
+        screen.hide()
+        showNext()
+    }
 
     suspend fun submit(input: UserReflection) = lock.withLock {
         val current = active ?: return@withLock
@@ -202,6 +218,7 @@ class BlockCoordinator(
         minLength = rule.minReflectionLength,
         rejectionNote = if (status == ReflectionStatus.Rejected) verdictNote else null,
         version = updatedAtMillis,
+        preview = ruleId == TEST_RULE.id,
     )
 
     companion object {

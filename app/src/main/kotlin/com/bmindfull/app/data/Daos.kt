@@ -31,6 +31,9 @@ interface ReflectionDao {
     @Update
     suspend fun update(reflection: ReflectionEntity)
 
+    @Query("DELETE FROM reflections WHERE id = :id")
+    suspend fun delete(id: Long)
+
     @Query("SELECT * FROM reflections WHERE id = :id")
     suspend fun get(id: Long): ReflectionEntity?
 

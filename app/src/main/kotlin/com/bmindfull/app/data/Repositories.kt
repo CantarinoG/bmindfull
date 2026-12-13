@@ -27,6 +27,8 @@ class ReflectionRepository(private val dao: ReflectionDao) {
 
     suspend fun update(reflection: Reflection) = dao.update(reflection.toEntity())
 
+    suspend fun delete(id: Long) = dao.delete(id)
+
     /** Reflections awaiting an AI verdict (e.g. written offline). */
     suspend fun pendingVerification(): List<Reflection> =
         dao.withStatus(listOf(ReflectionStatus.PendingVerification)).map { it.toDomain() }
