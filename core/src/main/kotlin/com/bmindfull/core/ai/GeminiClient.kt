@@ -13,6 +13,16 @@ import java.io.IOException
 
 data class GeminiModel(val id: String, val displayName: String)
 
+/** Keeps [current] if the account still offers it; otherwise picks a cheap, fast model. */
+fun pickModel(available: List<GeminiModel>, current: String): String? {
+    if (available.any { it.id == current }) return current
+    val usable = available.filterNot { m -> listOf("preview", "exp", "image", "tts", "live", "thinking").any { it in m.id } }
+        .ifEmpty { available }
+    return usable.firstOrNull { "flash-lite" in it.id }?.id
+        ?: usable.firstOrNull { "flash" in it.id }?.id
+        ?: usable.firstOrNull()?.id
+}
+
 class GeminiException(val kind: Kind, message: String, cause: Throwable? = null) : Exception(message, cause) {
     enum class Kind { Network, Auth, RateLimited, Server, BadRequest, BadResponse }
 }
