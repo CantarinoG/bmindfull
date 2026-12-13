@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -51,8 +53,9 @@ private data class SetupStep(
     val action: (() -> Unit)?,
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit) {
+fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit, onOpenHistory: () -> Unit) {
     val context = LocalContext.current
     val container = (context.applicationContext as BMindfullApp).container
     val settings by container.settings.settings.collectAsStateWithLifecycle(AppSettings())
@@ -94,9 +97,10 @@ fun SetupScreen(onOpenAllowedApps: () -> Unit, onOpenGemini: () -> Unit) {
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onOpenAllowedApps) { Text("Essential apps (${settings.allowedApps.size})") }
             OutlinedButton(onClick = onOpenGemini) { Text("Gemini") }
+            OutlinedButton(onClick = onOpenHistory) { Text("History") }
             OutlinedButton(onClick = { scope.launch { container.coordinator.fireTest() } }) { Text("Test block screen") }
         }
 
